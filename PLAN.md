@@ -338,11 +338,13 @@ INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHER
 
 - **Period:** `periodEnd(start, freq) = addMonths(start, 1|3|12) − 1 day`. `addMonths` keeps `anchor_date`'s day-of-month and clamps it to the month's length, so 31 Jan → 28/29 Feb → 31 Mar with no drift.
 - **Due:** a schedule is due when `todayNpt() ≥ next_period_start − lead_days` and it is active.
-- **Daily job:** for each due schedule (at most 20 per run, to stay within 10 ms CPU and 50 D1 queries), one `db.batch()`:
+- **Daily job:** for each due schedule (at most 20 schedules, and at most 45 D1 statements per run, because Workers Free allows 50 queries per invocation; the next run continues), one `db.batch()`:
   1. `INSERT INTO invoices (…, schedule_id, period_start) … ON CONFLICT (schedule_id, period_start) DO NOTHING`.
-  2. Insert the items with `period_from`/`period_to` set to the new period. The printed line "(From Sep 21, 2026 – Sep 20, 2027) – reference" is generated from these structured fields, so nothing is rewritten in text.
+  2. Insert the items (as `INSERT … SELECT … FROM invoices WHERE id = :new`, so only for a draft this batch created) with `period_from`/`period_to` set to the new period. The printed line "(From Sep 21, 2026 – Sep 20, 2027) – reference" is generated from these structured fields, so nothing is rewritten in text.
   3. `UPDATE recurring_schedules SET next_period_start = :next WHERE id = :id AND next_period_start = :current` (a compare-and-set, so two concurrent runs cannot both advance it).
-- **Approval email:** the job sends one email to `settings.approver_email` listing the new drafts with links to `/invoices/:id`.
+- **Approval email:** the job sends one email to `settings.approver_email` listing the new drafts with links to `/invoices/:id`. If it fails, the drafts stay (they are listed under Proformas → Draft).
+- **Draft contents:** the schedule's template lines (no period), its VAT mode and discount; VAT rate and note from Settings at creation time; `created_by = 'cron'` (or the user for "Create next draft now"). Schedules of archived clients are skipped.
+- **Editing** a schedule's next period start also makes it the new anchor (day of month).
 - **Idempotency:** running twice (or concurrently) gives exactly one draft per period. Covered by tests that call `runDailyJobs` twice and twice in parallel.
 - **Catch-up:** if the cron missed days, the loop creates every missed period in order (bounded by the cap).
 

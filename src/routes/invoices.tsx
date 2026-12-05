@@ -15,6 +15,7 @@ import {
   type InvoiceSend,
   type InvoiceWithNames,
 } from '../db/repo/invoices.ts';
+import { draftRows } from '../db/repo/drafts.ts';
 import { getProject } from '../db/repo/projects.ts';
 import { loadSettings } from '../db/repo/settings.ts';
 import { INVOICE_STATUSES, invoiceCounters, invoiceItems, invoices, type InvoiceStatus } from '../db/schema.ts';
@@ -24,7 +25,7 @@ import { fyOf } from '../domain/fy.ts';
 import { ulid } from '../domain/ids.ts';
 import { lineRows, parseInvoiceForm, type DraftData, type LineValues, type ParsedInvoiceForm } from '../domain/invoice-form.ts';
 import { canSend, canTransition, STATUS_LABELS } from '../domain/invoice-state.ts';
-import { computeTotals, formatPercent, formatQty, paisaInput } from '../domain/money.ts';
+import { formatPercent, formatQty, paisaInput } from '../domain/money.ts';
 import { parseNumberFormat } from '../domain/numbering.ts';
 import { FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { amountInWords } from '../domain/words.ts';
@@ -90,53 +91,21 @@ async function checkParties(c: Ctx, parsed: ParsedInvoiceForm) {
   if (Object.keys(parsed.errors).length) parsed.data = null;
 }
 
-function totalsOf(data: DraftData) {
-  return computeTotals({
-    mode: data.vatMode,
-    vatBps: data.vatBps,
-    vatNotApplicable: data.vatNotApplicable,
-    discountPaisa: data.discountInputPaisa,
-    lines: data.items.map((i) => ({ ratePaisa: i.rateInputPaisa, qtyMilli: i.qtyMilli, taxable: i.taxable })),
-  });
-}
-
 /** Header, totals and line inserts for a draft; `existing` replaces the stored lines of a saved draft. */
 function draftStatements(c: Ctx, id: string, data: DraftData, existing: { createdBy?: string }) {
   const { db, clock } = c.get('deps');
   const now = clock.now().toISOString();
-  const t = totalsOf(data);
-  const { items, ...header } = data;
-  const columns = {
-    ...header,
-    subtotalPaisa: t.subtotal,
-    discountPaisa: t.discount,
-    taxablePaisa: t.taxable,
-    vatPaisa: t.vat,
-    totalPaisa: t.total,
-    amountInWords: amountInWords(t.total),
-    updatedAt: now,
-  };
-  const lines = items.map((item, i) =>
-    db.insert(invoiceItems).values({
-      id: ulid(),
-      invoiceId: id,
-      position: i + 1,
-      ...item,
-      ratePaisa: t.lines[i]?.ratePaisa ?? 0,
-      amountPaisa: t.lines[i]?.amountPaisa ?? 0,
-      createdAt: now,
-      updatedAt: now,
-    }),
-  );
+  const { columns, lines } = draftRows(id, data, now);
+  const inserts = lines.map((line) => db.insert(invoiceItems).values(line));
   if (existing.createdBy)
-    return [db.insert(invoices).values({ id, ...columns, createdBy: existing.createdBy, createdAt: now }), ...lines] as const;
+    return [db.insert(invoices).values({ id, ...columns, createdBy: existing.createdBy, createdAt: now }), ...inserts] as const;
   return [
     db
       .update(invoices)
       .set(columns)
       .where(and(eq(invoices.id, id), eq(invoices.status, 'draft'))),
     db.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id)),
-    ...lines,
+    ...inserts,
   ] as const;
 }
 
@@ -193,6 +162,14 @@ async function editorPage(
         </ul>
       </nav>
       <h1>{title}</h1>
+      {inv.scheduleId && (
+        <p>
+          <small>
+            Created from the recurring schedule <a href={`/schedules/${inv.scheduleId}`}>{inv.scheduleName}</a>. Review it, then
+            issue it.
+          </small>
+        </p>
+      )}
       <InvoiceEditor
         id={inv.id}
         form={{ values, errors }}

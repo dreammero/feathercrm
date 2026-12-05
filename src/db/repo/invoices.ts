@@ -1,28 +1,45 @@
 import { and, asc, desc, eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
 import type { ClientSnapshot, DocumentItem, SellerSnapshot } from '../../domain/document.ts';
 import type { Db } from '../../ports/index.ts';
-import { clients, invoiceItems, invoiceSends, invoices, projects, type InvoiceStatus, type settings } from '../schema.ts';
+import {
+  clients,
+  invoiceItems,
+  invoiceSends,
+  invoices,
+  projects,
+  recurringSchedules,
+  type InvoiceStatus,
+  type settings,
+} from '../schema.ts';
 
 export type Invoice = typeof invoices.$inferSelect;
 export type InvoiceItem = typeof invoiceItems.$inferSelect;
-export type InvoiceWithNames = Invoice & { clientName: string; clientArchived: boolean; projectName: string | null };
+export type InvoiceWithNames = Invoice & {
+  clientName: string;
+  clientArchived: boolean;
+  projectName: string | null;
+  scheduleName: string | null;
+};
 
 const withNames = {
   ...getTableColumns(invoices),
   clientName: clients.name,
   clientArchived: sql<boolean>`${clients.archivedAt} IS NOT NULL`.mapWith(Boolean),
   projectName: projects.name,
+  scheduleName: recurringSchedules.name,
 };
 
-export function listInvoices(db: Db, opts: { clientId?: string; status?: InvoiceStatus } = {}) {
+export function listInvoices(db: Db, opts: { clientId?: string; status?: InvoiceStatus; scheduleId?: string } = {}) {
   const filters: SQL[] = [];
   if (opts.clientId) filters.push(eq(invoices.clientId, opts.clientId));
   if (opts.status) filters.push(eq(invoices.status, opts.status));
+  if (opts.scheduleId) filters.push(eq(invoices.scheduleId, opts.scheduleId));
   return db
     .select(withNames)
     .from(invoices)
     .innerJoin(clients, eq(clients.id, invoices.clientId))
     .leftJoin(projects, eq(projects.id, invoices.projectId))
+    .leftJoin(recurringSchedules, eq(recurringSchedules.id, invoices.scheduleId))
     .where(and(...filters))
     .orderBy(desc(sql`coalesce(${invoices.invoiceDate}, substr(${invoices.createdAt}, 1, 10))`), desc(invoices.id))
     .limit(500);
@@ -34,6 +51,7 @@ export async function getInvoice(db: Db, id: string): Promise<InvoiceWithNames |
     .from(invoices)
     .innerJoin(clients, eq(clients.id, invoices.clientId))
     .leftJoin(projects, eq(projects.id, invoices.projectId))
+    .leftJoin(recurringSchedules, eq(recurringSchedules.id, invoices.scheduleId))
     .where(eq(invoices.id, id));
   return row;
 }
