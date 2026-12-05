@@ -1,0 +1,13 @@
+# Local development only: single-node Garage. Production config lives on the VPS (see README).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "a65c64d2e66c38601e20b41694449508a793e25c8f92003c692c456165119474"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"

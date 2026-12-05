@@ -1,12 +1,17 @@
-// Composition root for Cloudflare Workers: bindings → AppDeps → Hono app.
+// Composition root for Cloudflare Workers: bindings and secrets → AppDeps → Hono app.
 import { accessAuthenticator, devAuthenticator } from '../adapters/access-jwt.ts';
 import { d1Db } from '../adapters/d1.ts';
-import { r2FileStore } from '../adapters/r2.ts';
+import { s3FileStore } from '../adapters/s3.ts';
 import { buildApp } from '../app.tsx';
-import type { AppDeps, Mailer } from '../ports/index.ts';
+import type { AppDeps, FileStore, Mailer } from '../ports/index.ts';
 
-// Set only in .dev.vars for local development; never in wrangler.jsonc.
-type LocalEnv = Env & { ENVIRONMENT?: string; DEV_USER_EMAIL?: string };
+// Secrets (wrangler secret put) and local-only vars (.dev.vars) are not in the generated Env.
+type WorkerEnv = Env & {
+  S3_ACCESS_KEY_ID?: string;
+  S3_SECRET_ACCESS_KEY?: string;
+  ENVIRONMENT?: string;
+  DEV_USER_EMAIL?: string;
+};
 
 const notConfiguredMailer: Mailer = {
   name: 'none',
@@ -15,11 +20,27 @@ const notConfiguredMailer: Mailer = {
   },
 };
 
-function depsFor(env: LocalEnv): AppDeps {
+function notConfigured(): never {
+  throw new Error('File storage is not configured: set S3_ENDPOINT and the S3_* secrets (README, "Object storage").');
+}
+const notConfiguredFiles: FileStore = { put: notConfigured, get: notConfigured, delete: notConfigured };
+
+function filesFor(env: WorkerEnv): FileStore {
+  if (!env.S3_ENDPOINT || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) return notConfiguredFiles;
+  return s3FileStore({
+    endpoint: env.S3_ENDPOINT,
+    bucket: env.S3_BUCKET,
+    region: env.S3_REGION,
+    accessKeyId: env.S3_ACCESS_KEY_ID,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+  });
+}
+
+function depsFor(env: WorkerEnv): AppDeps {
   const dev = env.ENVIRONMENT === 'development';
   return {
     db: d1Db(env.DB),
-    files: r2FileStore(env.FILES),
+    files: filesFor(env),
     mailer: notConfiguredMailer,
     auth: dev
       ? devAuthenticator(env.DEV_USER_EMAIL ?? 'dev@localhost')

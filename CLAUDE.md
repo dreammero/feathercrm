@@ -1,6 +1,6 @@
 # Feather CRM
 
-Internal clients/projects/**proforma** tool for Dream Mero Pvt. Ltd., on Cloudflare Workers **Free** (Hono JSX + HTMX, D1/Drizzle, R2, Access, Cron, Brevo). Design, schema, algorithms and milestones: [PLAN.md](PLAN.md). Read the PLAN.md section for the area you touch before changing it.
+Internal clients/projects/**proforma** tool for Dream Mero Pvt. Ltd., on Cloudflare Workers **Free** (Hono JSX + HTMX, D1/Drizzle, Access, Cron, Brevo) with files in **self-hosted Garage** (S3 API) on our Coolify VPS. No R2: we keep no payment method on Cloudflare. Design, schema, algorithms and milestones: [PLAN.md](PLAN.md). Read the PLAN.md section for the area you touch before changing it.
 
 ## Working agreement
 
@@ -21,11 +21,12 @@ Every document is a **PROFORMA INVOICE** and carries the proforma note. The word
 ## Architecture rules
 
 - **Ports**: `domain/`, `routes/` and `jobs/` import only `ports/`, `db/` and `domain/`. Cloudflare APIs and `adapters/` are wired in `src/platform/*` only. ESLint enforces this; the app must stay self-hostable (PLAN.md §5).
-- **10 ms CPU** per request and cron run (Free plan): PDFs render in the browser (`src/pdf/render.ts`, bundled to `public/pdf.js`). Uploads are raw `PUT` bodies streamed to R2, never multipart-parsed. Cron work is capped per run.
+- **10 ms CPU** per request and cron run (Free plan): PDFs render in the browser (`src/pdf/render.ts`, bundled to `public/pdf.js`). Uploads are raw `PUT` bodies streamed to object storage with an explicit `length` (payload unsigned, so no hashing CPU), never multipart-parsed. Cron work is capped per run.
 - **Immutability**: an issued invoice and its items are frozen by SQLite triggers (`drizzle/0001_triggers.sql`) as well as in code. A new `invoices` column must be added to either the frozen list or the mutable list in the trigger migration; the column-classification test fails otherwise.
 - **Atomic writes** (issue/numbering, cron draft creation) use `deps.db.batch([...])`: one transaction on D1 and on libSQL. D1 rejects `BEGIN`/`COMMIT`; put the `auditEntry(...)` in the same batch as the change.
 - **Migrations**: schema changes go in `src/db/schema.ts`, then `pnpm db:generate`. Triggers live in custom migrations (`drizzle-kit generate --custom`) with uppercase `BEGIN … END` (lowercase breaks on remote D1). Apply with `wrangler d1 migrations apply`.
-- R2 keys: `projects/{projectId}/{ulid}-{filename}`, `invoices/{FY}/{number}.pdf` (written with no-overwrite), `settings/logo.{png|jpg}`.
+- Object keys: `projects/{projectId}/{ulid}-{filename}`, `invoices/{FY}/{number}.pdf`, `settings/logo.{png|jpg}`. Garage ignores `If-None-Match`, so write-once objects are guarded by a database claim first (PLAN.md §9), never by the storage alone.
+- Local storage: `docker compose -f docker-compose.dev.yml up -d` starts Garage with the dev keys from `.dev.vars.example`; `pnpm s3:smoke` checks any S3 endpoint with the app's adapter.
 
 ## Commands
 

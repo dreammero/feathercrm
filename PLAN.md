@@ -14,6 +14,7 @@ Status: **awaiting approval**. No application code exists yet; `spikes/` is thro
 | Recurring    | Cron creates **drafts** 15 days (per-schedule setting) before the period starts and emails one **approver address** from Settings; a person clicks Issue           |
 | VAT per line | Each line has a `taxable` flag (default on). The per-invoice "VAT not applicable" switch turns all lines off                                                       |
 | Numbering    | `PI-{FY}-{SEQ:4}`, counter per BS fiscal year, "next sequence" can be raised (never lowered) in Settings                                                           |
+| Files        | **Self-hosted Garage** (S3 API) on the Coolify VPS, reached over HTTPS via `aws4fetch`; no R2, no payment method on Cloudflare (§5, §9)                            |
 | Backups      | Nightly GitHub Action → `wrangler d1 export` → `age` encryption → rclone to personal Google Drive                                                                  |
 | Domain       | `crm.merodream.com` (DNS already on Cloudflare) behind Cloudflare Access; `workers.dev` disabled                                                                   |
 | Paper / font | A4, Arimo (metric-compatible with Arial, used in the sample), brand colour `#B57EDC`                                                                               |
@@ -66,8 +67,8 @@ CPU time per render of the Hotel Niwas sample, measured in V8 (Node 26, same eng
   └─ static assets (public/: pico.css, htmx.min.js, pdf.js, fonts)
         │                │                   │
         ▼                ▼                   ▼
-   D1 (SQLite)      R2 (private)        Brevo API (HTTPS)
-   Drizzle ORM      projects/…, invoices/…, settings/logo
+   D1 (SQLite)      Garage S3 API       Brevo API (HTTPS)
+   Drizzle ORM      (Coolify VPS, HTTPS: projects/…, invoices/…, settings/logo)
         │
         ▼ nightly (GitHub Actions): wrangler d1 export → age → rclone → Google Drive
 ```
@@ -82,7 +83,7 @@ feather-crm/
 │  │  ├─ cloudflare.ts        # Worker entry: env → AppDeps; fetch + scheduled
 │  │  └─ node.ts              # M8 (self-host), not in MVP
 │  ├─ ports/                  # interfaces only: Db, FileStore, Mailer, Authenticator, Clock, Config
-│  ├─ adapters/               # d1.ts, r2.ts, brevo.ts, access-jwt.ts (+ fakes in test/)
+│  ├─ adapters/               # d1.ts, s3.ts (Garage), memory.ts (tests), brevo.ts, access-jwt.ts
 │  ├─ db/
 │  │  ├─ schema.ts            # Drizzle schema (single source of truth)
 │  │  └─ repo/*.ts            # small query modules per table group
@@ -122,18 +123,18 @@ interface AppDeps {
 }
 ```
 
-| Port          | MVP adapter                                                                | Self-host adapter (M8)                                                                                                                       |
-| ------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Db            | D1 via `drizzle-orm/d1`; `db.batch()`                                      | `drizzle-orm/libsql` (local file or server), whose `db.batch()` is also one transaction. Same schema, migrations and triggers (plain SQLite) |
-| FileStore     | R2 binding; `noOverwrite` = `onlyIf: { etagDoesNotMatch: '*' }`            | S3-compatible via `aws4fetch` (MinIO, B2) or local filesystem                                                                                |
-| Mailer        | Brevo HTTP API                                                             | SMTP2GO HTTP, SMTP (Node), Cloudflare `send_email` (on Paid)                                                                                 |
-| Authenticator | Cloudflare Access JWT (`jose`, remote JWKS, `iss` + `aud` + `exp` + `nbf`) | Same, behind Cloudflare Tunnel; or forward-auth header from oauth2-proxy/Authelia                                                            |
-| Scheduler     | Cron Trigger → `scheduled`                                                 | system cron → `node dist/job-daily.js`                                                                                                       |
+| Port          | MVP adapter                                                                                  | Self-host adapter (M8)                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Db            | D1 via `drizzle-orm/d1`; `db.batch()`                                                        | `drizzle-orm/libsql` (local file or server), whose `db.batch()` is also one transaction. Same schema, migrations and triggers (plain SQLite) |
+| FileStore     | Garage on our VPS via the S3 API (`aws4fetch`); `noOverwrite` = HEAD check + `If-None-Match` | Same adapter (Garage next to the app), any S3 service, or local filesystem                                                                   |
+| Mailer        | Brevo HTTP API                                                                               | SMTP2GO HTTP, SMTP (Node), Cloudflare `send_email` (on Paid)                                                                                 |
+| Authenticator | Cloudflare Access JWT (`jose`, remote JWKS, `iss` + `aud` + `exp` + `nbf`)                   | Same, behind Cloudflare Tunnel; or forward-auth header from oauth2-proxy/Authelia                                                            |
+| Scheduler     | Cron Trigger → `scheduled`                                                                   | system cron → `node dist/job-daily.js`                                                                                                       |
 
 **Move-off-Cloudflare runbook (README):**
 
 1. Restore the latest D1 export into a SQLite file (`sqlite3 app.db < dump.sql`).
-2. `rclone sync r2:feather-crm s3:…` (keys unchanged).
+2. Files already live in Garage on our VPS: nothing to move.
 3. Start the Node entry with `.env`.
 4. Point the DNS / Tunnel to it.
 
@@ -163,7 +164,7 @@ contacts:  { id, client_id → clients, name, email?, phone?, role?, is_billing 
            UNIQUE INDEX one_billing_contact ON contacts(client_id) WHERE is_billing = 1
 projects:  { id, client_id → clients, name, status CHECK IN ('lead','active','paused','done'),
              start_date?, end_date?, notes? }  INDEX (client_id, status)
-project_files: { id, project_id → projects, r2_key UNIQUE, filename, content_type, size_bytes, uploaded_by }
+project_files: { id, project_id → projects, object_key UNIQUE, filename, content_type, size_bytes, uploaded_by }
 invoices: {
   id, client_id → clients, project_id? → projects,
   schedule_id? → recurring_schedules, period_start?,         -- UNIQUE (schedule_id, period_start)
@@ -307,9 +308,9 @@ INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHER
 
 1. The issue response (HTMX) loads `/invoices/:id/document.json`: the frozen `DocumentSnapshot` (seller + client snapshots, items, totals, words, formatted strings).
 2. `public/pdf.js` renders it with pdf-lib + Arimo (creation date = `issued_at`, so re-rendering gives the same bytes) and uploads it with `PUT /invoices/:id/pdf` (raw body, no multipart, cheap on CPU).
-3. The server checks: status ≠ draft, `pdf_key IS NULL`, body ≤ 2 MB, starts with `%PDF-`, contains the invoice number string.
-4. It computes SHA-256 (WebCrypto), stores the file at `invoices/{FY}/{number}.pdf` with `noOverwrite`, then sets `pdf_key`/`pdf_sha256` (the trigger allows NULL → value only).
-5. If upload fails, the invoice page shows "Generate PDF" to retry. Sending is disabled until a PDF exists.
+3. The server checks: status ≠ draft, body ≤ 2 MB, starts with `%PDF-`, contains the invoice number string, and computes SHA-256 (WebCrypto).
+4. **The database is the lock, not the storage.** Garage 2.6 ignores `If-None-Match` on PUT (it overwrites; verified with `pnpm s3:smoke`), so the route first claims the PDF with `UPDATE invoices SET pdf_key = 'invoices/{FY}/{number}.pdf', pdf_sha256 = :hash WHERE id = :id AND pdf_key IS NULL` (atomic in D1; the trigger makes both fields write-once). Only the request that changed one row writes the object.
+5. If the claim succeeded but the object write failed, or the claim was already taken and the object is missing, "Generate PDF" retries: the server re-renders nothing, it accepts an upload only if its SHA-256 equals the claimed `pdf_sha256` (rendering is deterministic). Sending is disabled until the object exists.
 6. Draft preview uses the same renderer with a "DRAFT – NOT ISSUED" watermark and no number; nothing is uploaded.
 
 **Known limitation (README):** the server trusts the browser-rendered PDF beyond the checks above. On Workers Paid or self-hosted, the server can render it instead (same `render.ts`); that is a configuration switch, not a redesign.
@@ -353,24 +354,25 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
   - Limit 25 MB, enforced with `Content-Length` and a counting stream.
   - Allow-list: pdf, png, jpg, webp, gif, txt, csv, docx, xlsx, pptx, odt, ods, zip. The declared MIME type and the magic bytes must agree.
   - The filename is sanitised. Downloads are always served as attachments.
-- **Storage:** R2 is private, with no public bucket or `r2.dev` URL; everything goes through the Worker.
-- **Secrets** (only via `wrangler secret put`): `BREVO_API_KEY`. Plain variables: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `APP_URL`.
+- **Storage:** Garage bucket without website or anonymous access; one access key scoped to this bucket only, stored as Worker secrets; S3 API only over HTTPS through Coolify's proxy. Users never get storage URLs: everything goes through the Worker.
+- **VPS dependency:** if the VPS is down, pages and data keep working; uploads, downloads and PDF storage show a clear error and can be retried.
+- **Secrets** (only via `wrangler secret put`): `BREVO_API_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Plain variables: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `APP_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`.
 - **"Tax Invoice":**
   - A test greps `src/` and `public/` for /tax\s*invoice/i outside the allowed note text and field labels ("Tax invoice no.", "Tax invoice date").
   - Rendered PDF text is checked to contain "PROFORMA INVOICE" and never the title "TAX INVOICE".
 
 ## 13. Free plan usage estimate (README)
 
-| Resource               | Free limit                               | Expected                                                                           |
-| ---------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
-| Worker requests        | 100,000/day                              | < 3,000/day (10 users)                                                             |
-| CPU per request        | 10 ms                                    | CRUD ≈ 1–3 ms (JWT verify via WebCrypto + JSX); uploads stream, no parsing         |
-| D1 rows read / written | 5M / 100k per day                        | < 50k / < 1k per day                                                               |
-| D1 storage             | 500 MB per DB                            | < 20 MB per year                                                                   |
-| R2                     | 10 GB, 1M Class A, 10M Class B per month | Files: depends on uploads (watch the 10 GB); PDFs ≈ 50 KB × a few hundred per year |
-| Cron triggers          | 5 per account                            | 1                                                                                  |
-| Brevo                  | 300 emails/day                           | < 20/day                                                                           |
-| Total cost             | —                                        | **$0/month** (R2 may need a card on file)                                          |
+| Resource               | Free limit                   | Expected                                                                              |
+| ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------- |
+| Worker requests        | 100,000/day                  | < 3,000/day (10 users)                                                                |
+| CPU per request        | 10 ms                        | CRUD ≈ 1–3 ms (JWT verify via WebCrypto + JSX); uploads stream, no parsing            |
+| D1 rows read / written | 5M / 100k per day            | < 50k / < 1k per day                                                                  |
+| D1 storage             | 500 MB per DB                | < 20 MB per year                                                                      |
+| Object storage         | Garage on the VPS (its disk) | Files: depends on uploads; PDFs ≈ 50 KB × a few hundred per year; Garage < 100 MB RAM |
+| Cron triggers          | 5 per account                | 1                                                                                     |
+| Brevo                  | 300 emails/day               | < 20/day                                                                              |
+| Total cost             | —                            | **$0/month on Cloudflare, no card** + the existing VPS                                |
 
 ## 14. Backups and restore
 
@@ -379,7 +381,7 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
   2. `age -r $AGE_RECIPIENT` → `feather-crm-YYYY-MM-DD.sql.age`.
   3. `rclone copy` → `gdrive:feather-crm-backups/`, then `rclone delete --min-age 90d`.
   - Secrets: `CLOUDFLARE_API_TOKEN` (D1 read), `CLOUDFLARE_ACCOUNT_ID`, `AGE_RECIPIENT`, `RCLONE_CONFIG` (OAuth token for the Drive remote).
-- **R2 objects** (PDFs and files) are synced weekly by the same workflow with `rclone sync r2:… gdrive:…/r2/` (R2 S3 API token).
+- **Garage objects** (PDFs and files) are synced nightly by the same workflow with `rclone sync garage:feather-crm gdrive:feather-crm-backups/files/` (rclone S3 remote, provider `Other`, a read-only Garage key in `RCLONE_CONFIG`). Coolify volume backups of the Garage data are a second copy.
 - **Restore from a dump:** `age -d` → create an empty D1 → `wrangler d1 execute <db> --remote --file dump.sql` → point the `wrangler.jsonc` binding at it → deploy.
 - **Restore with Time Travel** (last 7 days on Free): `wrangler d1 time-travel info` / `restore --timestamp`.
 
@@ -407,7 +409,7 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
 - Acceptance:
   - Filters by client and status.
   - Upload ≤ 25 MB succeeds; 25 MB + 1 byte and disallowed types are rejected with a clear message.
-  - Download works only through the Worker; delete removes the R2 object and the row; everything is audited.
+  - Download works only through the Worker; delete removes the stored object and the row; everything is audited.
 
 **M4 Proforma editor, issue, PDF**
 
@@ -445,14 +447,15 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
 - Work: Node entry; libSQL/SQLite adapter; S3/local `FileStore`; SMTP mailer; server-side PDF option; Dockerfile + compose; system-cron job.
 - Acceptance: the same test suite passes against the Node adapters; a restored backup runs locally in Docker.
 
-**Phase 3 handover:** README from zero (Cloudflare account, Access app, D1/R2 creation, secrets, Brevo domain DNS SPF/DKIM/DMARC, deploy, restore), known limitations, and what a future IRD-certified tax-invoice module needs (separate `tax_invoices` table and numbering, IRD bill format, CBMS real-time sync with retry queue, sales register, approval by the tax office). Items to "confirm with our tax advisor" are listed there.
+**Phase 3 handover:** README from zero (Cloudflare account, Access app, D1 creation, Garage on Coolify (bucket, key, HTTPS), secrets, Brevo domain DNS SPF/DKIM/DMARC, deploy, restore), known limitations, and what a future IRD-certified tax-invoice module needs (separate `tax_invoices` table and numbering, IRD bill format, CBMS real-time sync with retry queue, sales register, approval by the tax office). Items to "confirm with our tax advisor" are listed there.
 
 **Size target:** ≈ 3,000–3,500 lines of application code (excluding tests and generated migrations), above the 2,500 target because of the browser PDF path and portability ports. The actual count is reported at each milestone.
 
 ## 16. Still needed from you
 
 - Before M5: a Brevo account, its API key, and the sender address (e.g. billing@merodream.com).
-- Before M7: the Cloudflare account ID, plus `wrangler login` on your machine (or an API token for CI).
+- Before M3 is deployed: Garage running on the Coolify VPS at an HTTPS hostname (e.g. `s3.merodream.com`), with bucket `feather-crm` and one access key for it (README will have the exact steps).
+- Before M7: an API token for CI (`wrangler login` is done).
 - The original logo as PNG (≥ 400 px); the one in `spikes/assets` is cut from the sample PDF.
 - The PAN/VAT number (it goes into Settings).
 - Confirm with your tax advisor: whether the proforma should show the client's PAN; and whether carried-forward dues (as in the Plant Basti sample) may be listed as non-taxable lines on a proforma.

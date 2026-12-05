@@ -121,7 +121,7 @@ export const projectFiles = sqliteTable(
     projectId: text('project_id')
       .notNull()
       .references(() => projects.id),
-    r2Key: text('r2_key').notNull().unique(),
+    objectKey: text('object_key').notNull().unique(),
     filename: text('filename').notNull(),
     contentType: text('content_type').notNull(),
     sizeBytes: integer('size_bytes').notNull(),

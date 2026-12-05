@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { buildApp } from '../src/app.tsx';
 import { d1Db } from '../src/adapters/d1.ts';
-import { r2FileStore } from '../src/adapters/r2.ts';
+import { memoryFileStore } from '../src/adapters/memory.ts';
 import type { AppDeps, Mailer, SentMail } from '../src/ports/index.ts';
 
 export const APP_URL = 'https://crm.test';
@@ -19,7 +19,7 @@ export function testDeps(overrides: Partial<AppDeps> & { user?: string | null } 
   const user = overrides.user === undefined ? USER : overrides.user;
   return {
     db: d1Db(env.DB),
-    files: r2FileStore(env.FILES),
+    files: memoryFileStore(),
     mailer,
     auth: { verify: async () => (user ? { email: user } : null) },
     clock: { now: () => new Date() },
