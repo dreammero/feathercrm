@@ -4,6 +4,17 @@ import type { Child } from 'hono/jsx';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AppEnv } from '../routes/env.ts';
 
+// Swap 422 responses too: they carry the form re-rendered with validation messages.
+const HTMX_CONFIG = JSON.stringify({
+  includeIndicatorStyles: false,
+  responseHandling: [
+    { code: '204', swap: false },
+    { code: '[23]..', swap: true },
+    { code: '422', swap: true },
+    { code: '[45]..', swap: false, error: true },
+  ],
+});
+
 const NAV = [
   ['/', 'Dashboard'],
   ['/clients', 'Clients'],
@@ -24,7 +35,7 @@ export function Layout(props: { title: string; path: string; user?: string; chil
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="htmx-config" content='{"includeIndicatorStyles":false}' />
+        <meta name="htmx-config" content={HTMX_CONFIG} />
         <title>{`${props.title} · Feather CRM`}</title>
         <link rel="stylesheet" href="/vendor/pico.min.css" />
         <link rel="stylesheet" href="/app.css" />
@@ -67,6 +78,15 @@ export function render(c: Context<AppEnv>, title: string, body: Child, status: C
     </Layout>
   );
   return c.html(html`<!DOCTYPE html>${page}`, status);
+}
+
+export function isHtmx(c: Context<AppEnv>): boolean {
+  return c.req.header('hx-request') === 'true';
+}
+
+/** A partial page for HTMX swaps (no layout). */
+export function fragment(c: Context<AppEnv>, body: Child, status: ContentfulStatusCode = 200) {
+  return c.html(html`${body}`, status);
 }
 
 export function Notice(props: { children: Child; kind?: 'ok' | 'error' }) {

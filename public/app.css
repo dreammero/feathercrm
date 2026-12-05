@@ -39,3 +39,64 @@ code.details {
     overflow-x: auto;
   }
 }
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.actions form {
+  margin: 0;
+}
+.row-actions {
+  white-space: nowrap;
+}
+.row-actions form {
+  display: inline;
+  margin: 0 0 0 0.75rem;
+}
+.link-button {
+  all: unset;
+  cursor: pointer;
+}
+button.link-button {
+  width: auto;
+  color: var(--pico-del-color);
+  text-decoration: underline;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1.5rem;
+}
+.facts dd {
+  margin: 0;
+}
+.pre {
+  white-space: pre-line;
+}
+.overflow-auto {
+  position: relative;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.actions button,
+.actions [role='button'] {
+  margin-bottom: 0;
+}

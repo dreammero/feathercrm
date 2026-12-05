@@ -3,32 +3,39 @@ import type { FieldErrors, FormValues } from '../domain/validate.ts';
 export interface FormState {
   values: FormValues;
   errors: FieldErrors;
+  /** Prefix for element ids when several forms share a page. */
+  prefix?: string;
 }
+
+export const emptyForm = (values: FormValues = {}, prefix?: string): FormState => ({ values, errors: {}, prefix });
 
 interface FieldProps {
   form: FormState;
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'url' | 'number' | 'date' | 'color';
+  type?: 'text' | 'email' | 'url' | 'number' | 'date' | 'color' | 'tel';
   hint?: string;
   required?: boolean;
   step?: string;
+  autofocus?: boolean;
 }
 
+const helpId = (form: FormState, name: string, kind: 'error' | 'hint') => `${form.prefix ?? ''}${name}-${kind}`;
+
 function describedBy(form: FormState, name: string, hint?: string) {
-  if (form.errors[name]) return `${name}-error`;
-  return hint ? `${name}-hint` : undefined;
+  if (form.errors[name]) return helpId(form, name, 'error');
+  return hint ? helpId(form, name, 'hint') : undefined;
 }
 
 function Help(props: { form: FormState; name: string; hint?: string }) {
   const error = props.form.errors[props.name];
   if (error)
     return (
-      <small id={`${props.name}-error`} class="field-error">
+      <small id={helpId(props.form, props.name, 'error')} class="field-error">
         {error}
       </small>
     );
-  return props.hint ? <small id={`${props.name}-hint`}>{props.hint}</small> : null;
+  return props.hint ? <small id={helpId(props.form, props.name, 'hint')}>{props.hint}</small> : null;
 }
 
 export function Field(p: FieldProps) {
@@ -42,6 +49,7 @@ export function Field(p: FieldProps) {
         value={p.form.values[p.name] ?? ''}
         required={p.required}
         step={p.step}
+        autofocus={p.autofocus}
         aria-invalid={p.form.errors[p.name] ? 'true' : undefined}
         aria-describedby={describedBy(p.form, p.name, p.hint)}
       />

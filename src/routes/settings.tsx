@@ -6,7 +6,7 @@ import { invoiceCounters, settings } from '../db/schema.ts';
 import { todayNpt } from '../domain/clock.ts';
 import { fyOf, isFyLabel } from '../domain/fy.ts';
 import { parseNumberFormat } from '../domain/numbering.ts';
-import { FormReader, formValues, type FormValues } from '../domain/validate.ts';
+import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import type { AppDeps } from '../ports/index.ts';
 import { Checkbox, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
 import { Notice, render } from '../views/layout.tsx';
@@ -58,7 +58,7 @@ function parse(values: FormValues): { patch: SettingsPatch | null; form: FormSta
   const patch: SettingsPatch = {
     companyName: f.text('company_name', 'Company name'),
     registrationNo: f.optional('registration_no', 'Registration no.', { max: 60 }) ?? '',
-    panVat: f.optional('pan_vat', 'PAN/VAT no.', { max: 30 }),
+    panVat: f.pan('pan_vat', 'PAN/VAT no.'),
     addressLine: f.text('address_line', 'Address line', { max: 300 }),
     email: f.email('email', 'Company email', { required: true }) ?? '',
     phone: f.optional('phone', 'Phone', { max: 60 }),
@@ -83,12 +83,6 @@ function parse(values: FormValues): { patch: SettingsPatch | null; form: FormSta
     indianGrouping: f.bool('indian_grouping'),
   };
   return { patch: f.ok ? patch : null, form: { values, errors: f.errors } };
-}
-
-function diff(before: FormValues, after: FormValues): Record<string, [string, string]> {
-  const changes: Record<string, [string, string]> = {};
-  for (const [k, v] of Object.entries(after)) if ((before[k] ?? '') !== v) changes[k] = [before[k] ?? '', v];
-  return changes;
 }
 
 export async function loadSettings(deps: AppDeps) {
@@ -287,7 +281,7 @@ export const settingsRoutes = new Hono<AppEnv>()
     const { patch, form } = parse(formValues(await c.req.parseBody()));
     if (!patch) return page(c, { form }, 422);
     const row = await loadSettings(deps);
-    const changes = diff(toForm(row), toForm({ ...row, ...patch }));
+    const changes = changedFields(toForm(row), toForm({ ...row, ...patch }));
     if (Object.keys(changes).length) {
       await deps.db.batch([
         deps.db
