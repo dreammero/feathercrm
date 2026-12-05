@@ -36,6 +36,7 @@ export function defaultRecipient(contacts: { email: string | null; isBilling: bo
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ESCAPES[ch] ?? ch);
 
 /** Blank lines separate paragraphs; single new lines become <br>. Everything is escaped. */
 export function textToHtml(text: string): string {
@@ -44,6 +45,6 @@ export function textToHtml(text: string): string {
     .split(/\n{2,}/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((p) => `<p>${p.replace(/[&<>"']/g, (ch) => ESCAPES[ch] ?? ch).replace(/\n/g, '<br>')}</p>`)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
     .join('');
 }

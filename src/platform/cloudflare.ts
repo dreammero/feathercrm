@@ -4,6 +4,7 @@ import { brevoMailer } from '../adapters/brevo.ts';
 import { d1Db } from '../adapters/d1.ts';
 import { s3FileStore } from '../adapters/s3.ts';
 import { buildApp } from '../app.tsx';
+import { runDailyJobs } from '../jobs/daily.ts';
 import { MailError, type AppDeps, type FileStore, type Mailer } from '../ports/index.ts';
 
 // Secrets (wrangler secret put) and local-only vars (.dev.vars) are not in the generated Env.
@@ -63,7 +64,8 @@ export default {
   fetch(req, env, ctx) {
     return appFor(env).fetch(req, env, ctx);
   },
-  async scheduled() {
-    // Recurring proformas arrive in M6 (jobs/daily.ts).
+  async scheduled(_controller, env) {
+    const result = await runDailyJobs(depsFor(env));
+    console.log('daily job', { created: result.created.length, emailed: result.emailed, queries: result.queries });
   },
 } satisfies ExportedHandler<Env>;

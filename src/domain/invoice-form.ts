@@ -43,21 +43,8 @@ export function lineRows(body: Record<string, string | string[] | unknown>): Lin
   return Array.from({ length: count }, (_, i) => Object.fromEntries(LINE_FIELDS.map((f) => [f, cols[f][i] ?? ''])) as LineValues);
 }
 
-export function parseInvoiceForm(values: FormValues, rows: LineValues[]): ParsedInvoiceForm {
-  const f = new FormReader(values);
-  const header = {
-    clientId: f.text('client_id', 'Client'),
-    projectId: values.project_id || null,
-    vatMode: f.oneOf('vat_mode', 'VAT mode', ['exclusive', 'inclusive'] as const),
-    vatBps: f.percentBps('vat_percent', 'VAT rate'),
-    vatNotApplicable: f.bool('vat_not_applicable'),
-    dueDate: f.date('due_date', 'Due date'),
-    noteText: f.text('note_text', 'Note', { max: 1000 }),
-    internalNotes: f.optional('internal_notes', 'Internal notes', { max: 2000 }),
-  };
-  const discount = parseMoney(values.discount || '0');
-  if (discount === null) f.check('discount', 'Discount: enter an amount with at most 2 decimals, e.g. 500.00.');
-
+/** Validates the non-blank rows (errors keyed "line_rate.2") and returns them as items. */
+export function parseLines(f: FormReader, rows: LineValues[]): DocumentItem[] {
   const items: DocumentItem[] = [];
   rows.forEach((l, i) => {
     if (isBlank(l)) return;
@@ -84,6 +71,31 @@ export function parseInvoiceForm(values: FormValues, rows: LineValues[]): Parsed
       qtyMilli: qty ?? 1000,
     });
   });
+  return items;
+}
+
+/** The discount applies to taxable lines (all lines when VAT is not applicable) and cannot exceed them. */
+export function discountError(discount: number, totals: Totals, vatNotApplicable: boolean): string | null {
+  if (discount <= totals.discountBase) return null;
+  return `Discount cannot be more than ${formatPaisa(totals.discountBase, true)} (the total of the ${vatNotApplicable ? '' : 'taxable '}lines).`;
+}
+
+export function parseInvoiceForm(values: FormValues, rows: LineValues[]): ParsedInvoiceForm {
+  const f = new FormReader(values);
+  const header = {
+    clientId: f.text('client_id', 'Client'),
+    projectId: values.project_id || null,
+    vatMode: f.oneOf('vat_mode', 'VAT mode', ['exclusive', 'inclusive'] as const),
+    vatBps: f.percentBps('vat_percent', 'VAT rate'),
+    vatNotApplicable: f.bool('vat_not_applicable'),
+    dueDate: f.date('due_date', 'Due date'),
+    noteText: f.text('note_text', 'Note', { max: 1000 }),
+    internalNotes: f.optional('internal_notes', 'Internal notes', { max: 2000 }),
+  };
+  const discount = parseMoney(values.discount || '0');
+  if (discount === null) f.check('discount', 'Discount: enter an amount with at most 2 decimals, e.g. 500.00.');
+
+  const items = parseLines(f, rows);
 
   let totals: Totals | null = null;
   if (f.ok) {
@@ -95,11 +107,7 @@ export function parseInvoiceForm(values: FormValues, rows: LineValues[]): Parsed
         discountPaisa: discount ?? 0,
         lines: items.map((i) => ({ ratePaisa: i.rateInputPaisa, qtyMilli: i.qtyMilli, taxable: i.taxable })),
       });
-      if ((discount ?? 0) > totals.discountBase)
-        f.check(
-          'discount',
-          `Discount cannot be more than ${formatPaisa(totals.discountBase, true)} (the total of the ${header.vatNotApplicable ? '' : 'taxable '}lines).`,
-        );
+      f.check('discount', discountError(discount ?? 0, totals, header.vatNotApplicable));
     } catch {
       f.check('discount', 'The amounts are too large.');
     }

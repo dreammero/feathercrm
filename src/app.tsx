@@ -11,6 +11,7 @@ import { invoicePdfRoutes } from './routes/invoice-pdf.ts';
 import { invoiceSendRoutes } from './routes/invoice-send.tsx';
 import { invoiceRoutes } from './routes/invoices.tsx';
 import { projectRoutes } from './routes/projects.tsx';
+import { scheduleRoutes } from './routes/schedules.tsx';
 import { settingsRoutes } from './routes/settings.tsx';
 import { render } from './views/layout.tsx';
 
@@ -62,6 +63,7 @@ export function buildApp(deps: AppDeps) {
   app.route('/', invoicePdfRoutes);
   app.route('/', invoiceSendRoutes);
   app.route('/', invoiceRoutes);
+  app.route('/', scheduleRoutes);
   app.route('/', auditRoutes);
 
   app.notFound((c) =>

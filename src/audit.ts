@@ -8,7 +8,7 @@ export type EntityType =
 
 /** Builds the audit insert so callers can put it in the same batch as the change it records. */
 export function auditEntry(
-  deps: AppDeps,
+  deps: Pick<AppDeps, 'db' | 'clock'>,
   actorEmail: string,
   entityType: EntityType,
   entityId: string,
@@ -30,7 +30,14 @@ export function auditEntry(
  * Audit entry for a batch whose change may turn out to be a no-op (issue, PDF claim): it is written only when
  * `when` holds for the invoice row inside the same transaction, e.g. `changes() = 1` after the guarded UPDATE.
  */
-export function auditInvoiceIf(deps: AppDeps, actorEmail: string, invoiceId: string, action: string, details: SQL, when: SQL) {
+export function auditInvoiceIf(
+  deps: Pick<AppDeps, 'db' | 'clock'>,
+  actorEmail: string,
+  invoiceId: string,
+  action: string,
+  details: SQL,
+  when: SQL,
+) {
   return deps.db.insert(auditLog).select(
     deps.db
       .select({
