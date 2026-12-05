@@ -5,6 +5,7 @@ import { listProjects } from '../db/repo/projects.ts';
 import { activeSchedules } from '../db/repo/schedules.ts';
 import { loadSettings } from '../db/repo/settings.ts';
 import { todayNpt } from '../domain/clock.ts';
+import { isOverdue, unpaidSummary } from '../domain/dashboard.ts';
 import { daysBetween, formatDateLong, formatDateShort } from '../domain/format.ts';
 import { STATUS_LABELS } from '../domain/invoice-state.ts';
 import { formatPaisa } from '../domain/money.ts';
@@ -26,7 +27,7 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
     draftCount(deps.db),
   ]);
   const money = (paisa: number) => formatPaisa(paisa, settings.indianGrouping);
-  const outstanding = unpaid.reduce((sum, i) => sum + i.totalPaisa, 0);
+  const { outstandingPaisa, overduePaisa, overdueCount } = unpaidSummary(unpaid, today);
   const upcoming = upcomingDrafts(schedules, today, UPCOMING_DAYS);
 
   return render(
@@ -34,14 +35,43 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
     'Dashboard',
     <>
       <h1>Dashboard</h1>
+      <ul class="figures" aria-label="Figures">
+        <li class="figure">
+          <span class="figure-label">Outstanding, NPR</span>
+          <span class="figure-value" data-figure="outstanding">
+            {money(outstandingPaisa)}
+          </span>
+          <span class="figure-note">{plural(unpaid.length, 'unpaid proforma')}</span>
+        </li>
+        <li class={`figure${overdueCount ? ' figure-alert' : ''}`}>
+          <span class="figure-label">Overdue, NPR</span>
+          <span class="figure-value" data-figure="overdue">
+            {money(overduePaisa)}
+          </span>
+          <span class="figure-note">{overdueCount ? `${plural(overdueCount, 'proforma')} past due` : 'Nothing past due'}</span>
+        </li>
+        <li class="figure">
+          <a href="/invoices?status=draft">
+            <span class="figure-label">Drafts to review</span>
+            <span class="figure-value" data-figure="drafts">
+              {drafts}
+            </span>
+            <span class="figure-note">{drafts ? `${plural(drafts, 'draft')} to issue` : 'None waiting'}</span>
+          </a>
+        </li>
+        <li class="figure">
+          <a href="/projects?status=active">
+            <span class="figure-label">Active projects</span>
+            <span class="figure-value" data-figure="projects">
+              {projects.length}
+            </span>
+            <span class="figure-note">Excludes leads and paused</span>
+          </a>
+        </li>
+      </ul>
       {!settings.registrationNo && (
         <p class="notice">
           Start with <a href="/settings">Settings</a>: company details, bank account and proforma numbering.
-        </p>
-      )}
-      {drafts > 0 && (
-        <p class="notice">
-          <a href="/invoices?status=draft">{plural(drafts, 'draft')}</a> waiting to be reviewed and issued.
         </p>
       )}
 
@@ -63,7 +93,7 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
             <tbody>
               {unpaid.length ? (
                 unpaid.map((i) => {
-                  const overdue = i.dueDate !== null && i.dueDate < today;
+                  const overdue = isOverdue(i.dueDate, today);
                   return (
                     <tr>
                       <td>
@@ -100,7 +130,7 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
                   <th colspan={6} class="num">
                     Outstanding
                   </th>
-                  <th class="num">{money(outstanding)}</th>
+                  <th class="num">{money(outstandingPaisa)}</th>
                 </tr>
               </tfoot>
             )}
@@ -109,7 +139,7 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
       </section>
 
       <div class="grid">
-        <section>
+        <section class="panel">
           <h2>Active projects</h2>
           {projects.length ? (
             <ul>
@@ -123,7 +153,7 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
             <p>No active projects.</p>
           )}
         </section>
-        <section>
+        <section class="panel">
           <h2>Recurring drafts, next {UPCOMING_DAYS} days</h2>
           {upcoming.length ? (
             <ul>

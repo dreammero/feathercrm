@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { unpaidSummary } from '../src/domain/dashboard.ts';
 import { daysBetween } from '../src/domain/format.ts';
 import { upcomingDrafts } from '../src/domain/recurring.ts';
 import { testApp } from './helpers.ts';
@@ -85,6 +86,20 @@ describe('dashboard', () => {
     ]);
   });
 
+  it('sums outstanding and overdue proformas; a due date of today is not overdue yet', () => {
+    const unpaid = [
+      { totalPaisa: 1_700_000, dueDate: null },
+      { totalPaisa: 1_327_280, dueDate: '2026-11-30' },
+      { totalPaisa: 250_000, dueDate: '2026-12-05' },
+    ];
+    expect(unpaidSummary(unpaid, '2026-12-05')).toEqual({
+      outstandingPaisa: 3_277_280,
+      overduePaisa: 1_327_280,
+      overdueCount: 1,
+    });
+    expect(unpaidSummary([], '2026-12-05')).toEqual({ outstandingPaisa: 0, overduePaisa: 0, overdueCount: 0 });
+  });
+
   it('shows unpaid proformas with their age, active projects and upcoming recurring drafts', async () => {
     await seed();
     const t = testApp({ clock: NPT('2026-12-05') });
@@ -112,5 +127,22 @@ describe('dashboard', () => {
 
     expect(html).toContain('1 draft');
     expect(html).toContain('href="/invoices?status=draft"');
+
+    // The figures row: outstanding, overdue, drafts, active projects.
+    const figure = (name: string) => html.match(new RegExp(`data-figure="${name}"[^>]*>([^<]*)<`))?.[1];
+    expect(figure('outstanding')).toBe('30,272.80');
+    expect(figure('overdue')).toBe('13,272.80');
+    expect(figure('drafts')).toBe('1');
+    expect(figure('projects')).toBe('1');
+  });
+
+  it('marks the current section in the nav and offers a skip link to the content', async () => {
+    const t = testApp();
+    const html = await (await t.request('/clients')).text();
+    expect(html).toMatch(/<a[^>]*class="skip-link"[^>]*href="#content"/);
+    expect(html).toContain('<main id="content"');
+    expect(html).toMatch(/<a href="\/clients" aria-current="page"/);
+    expect(html).not.toMatch(/<a href="\/" aria-current="page"/);
+    expect(html).toContain('data-theme="light"');
   });
 });

@@ -11,3 +11,5 @@ public/app.js
 # Agent skills are installed from skills-lock.json (like node_modules from the package lock)
 .agents/
 .claude/skills/
+# Design skill scratch (screenshots, Chrome profile, deal history)
+.taste-skill/

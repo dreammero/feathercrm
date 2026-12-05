@@ -32,42 +32,49 @@ function isCurrent(path: string, href: string) {
 
 export function Layout(props: { title: string; path: string; user?: string; children: Child }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="htmx-config" content={HTMX_CONFIG} />
+        <meta name="theme-color" content="#f7f9f8" />
         <title>{`${props.title} · Feather CRM`}</title>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="preload" href="/vendor/epilogue.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
         <link rel="stylesheet" href="/vendor/pico.min.css" />
         <link rel="stylesheet" href="/app.css" />
         <script src="/vendor/htmx.min.js" defer></script>
         <script src="/app.js" defer></script>
       </head>
       <body>
-        <header class="container">
-          <nav>
-            <ul>
-              <li>
-                <strong>Feather CRM</strong>
-              </li>
-            </ul>
-            <ul class="nav-links">
-              {NAV.map(([href, label]) => (
-                <li>
-                  <a href={href} aria-current={isCurrent(props.path, href) ? 'page' : undefined}>
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <ul>
-              <li>
-                <small>{props.user}</small>
-              </li>
-            </ul>
-          </nav>
+        <header class="site-header">
+          <div class="container">
+            <a class="skip-link" href="#content">
+              Skip to content
+            </a>
+            <a class="brand" href="/">
+              <span class="mark" aria-hidden="true">
+                F
+              </span>
+              Feather
+            </a>
+            <nav aria-label="Main">
+              <ul class="nav-links">
+                {NAV.map(([href, label]) => (
+                  <li>
+                    <a href={href} aria-current={isCurrent(props.path, href) ? 'page' : undefined}>
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            {props.user && <span class="user">{props.user}</span>}
+          </div>
         </header>
-        <main class="container">{props.children}</main>
+        <main id="content" class="container">
+          {props.children}
+        </main>
       </body>
     </html>
   );

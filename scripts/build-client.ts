@@ -1,4 +1,4 @@
-// Copies vendored browser assets into public/vendor and bundles src/client/{app,pdf}.ts into public/.
+// Copies vendored browser assets (Pico, htmx, the Epilogue UI font) into public/vendor and bundles src/client/{app,pdf}.ts into public/.
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 
@@ -8,6 +8,8 @@ mkdirSync(vendor, { recursive: true });
 for (const [from, to] of [
   ['node_modules/@picocss/pico/css/pico.min.css', 'pico.min.css'],
   ['node_modules/htmx.org/dist/htmx.min.js', 'htmx.min.js'],
+  ['node_modules/@fontsource-variable/epilogue/files/epilogue-latin-wght-normal.woff2', 'epilogue.woff2'],
+  ['node_modules/@fontsource-variable/epilogue/files/epilogue-latin-ext-wght-normal.woff2', 'epilogue-ext.woff2'],
 ]) {
   copyFileSync(`${root}${from}`, `${vendor}${to}`);
 }
