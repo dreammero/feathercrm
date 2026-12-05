@@ -11,22 +11,24 @@ import {
   projectsOfClient,
   sellerSnapshot,
   toDocumentItem,
+  sendsOf,
+  type InvoiceSend,
   type InvoiceWithNames,
 } from '../db/repo/invoices.ts';
 import { getProject } from '../db/repo/projects.ts';
 import { loadSettings } from '../db/repo/settings.ts';
 import { INVOICE_STATUSES, invoiceCounters, invoiceItems, invoices, type InvoiceStatus } from '../db/schema.ts';
-import { todayNpt } from '../domain/clock.ts';
-import { addDays } from '../domain/format.ts';
+import { formatTimestampNpt, todayNpt } from '../domain/clock.ts';
+import { addDays, formatDateLong } from '../domain/format.ts';
 import { fyOf } from '../domain/fy.ts';
 import { ulid } from '../domain/ids.ts';
 import { lineRows, parseInvoiceForm, type DraftData, type LineValues, type ParsedInvoiceForm } from '../domain/invoice-form.ts';
-import { canTransition, STATUS_LABELS } from '../domain/invoice-state.ts';
+import { canSend, canTransition, STATUS_LABELS } from '../domain/invoice-state.ts';
 import { computeTotals, formatPercent, formatQty, paisaInput } from '../domain/money.ts';
 import { parseNumberFormat } from '../domain/numbering.ts';
 import { FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { amountInWords } from '../domain/words.ts';
-import { emptyForm, ErrorSummary, Select, TextArea, type FormState } from '../views/form.tsx';
+import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
 import { DocumentView, InvoiceEditor, InvoiceRows, TotalsPanel } from '../views/invoice.tsx';
 import { fragment, isHtmx, Notice, render } from '../views/layout.tsx';
 import type { AppEnv } from './env.ts';
@@ -226,15 +228,98 @@ function CancelForm(p: { id: string; form: FormState }) {
   );
 }
 
-async function viewPage(
-  c: Ctx,
-  inv: InvoiceWithNames,
-  cancelForm: FormState = emptyForm(),
-  status: 200 | 422 | 409 = 200,
-  notice?: string,
-) {
-  const doc = await documentFor(c.get('deps'), inv);
-  const canCancel = canTransition(inv.status, 'cancelled');
+function PaidForm(p: { id: string; form: FormState }) {
+  return (
+    <details open={!!p.form.errors.paid_on}>
+      <summary role="button" class="secondary outline">
+        Mark paid
+      </summary>
+      <form
+        method="post"
+        action={`/invoices/${p.id}/paid`}
+        data-confirm="Mark this proforma paid? Paid proformas cannot be cancelled."
+      >
+        <Field form={p.form} name="paid_on" label="Payment date" type="date" required />
+        <button type="submit">Mark paid</button>
+      </form>
+    </details>
+  );
+}
+
+function ConvertForm(p: { id: string; form: FormState }) {
+  return (
+    <details open={Object.keys(p.form.errors).length > 0}>
+      <summary role="button" class="secondary outline">
+        Mark converted
+      </summary>
+      <form
+        method="post"
+        action={`/invoices/${p.id}/convert`}
+        data-confirm="Record these details and mark the proforma converted?"
+      >
+        <div class="grid">
+          <Field form={p.form} name="tax_invoice_no" label="Tax invoice no." required />
+          <Field form={p.form} name="tax_invoice_date" label="Tax invoice date" type="date" required />
+        </div>
+        <p>
+          <small>For reconciliation only: the document itself stays a proforma.</small>
+        </p>
+        <button type="submit">Mark converted</button>
+      </form>
+    </details>
+  );
+}
+
+function SendHistory(p: { sends: InvoiceSend[] }) {
+  if (!p.sends.length) return null;
+  return (
+    <section>
+      <h2>Emails</h2>
+      <div class="overflow-auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Sent</th>
+              <th>To</th>
+              <th>Subject</th>
+              <th>By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.sends.map((m) => (
+              <tr>
+                <td>{formatTimestampNpt(m.sentAt)}</td>
+                <td>
+                  {m.toEmail}
+                  {m.cc && (
+                    <>
+                      <br />
+                      <small>Cc: {m.cc}</small>
+                    </>
+                  )}
+                </td>
+                <td>{m.subject}</td>
+                <td>{m.sentBy}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+interface ViewOptions {
+  forms?: { cancel?: FormState; paid?: FormState; convert?: FormState };
+  status?: 200 | 409 | 422;
+  notice?: string;
+}
+
+async function viewPage(c: Ctx, inv: InvoiceWithNames, opts: ViewOptions = {}) {
+  const deps = c.get('deps');
+  const [doc, sends] = await Promise.all([documentFor(deps, inv), sendsOf(deps.db, inv.id)]);
+  const today = todayNpt(deps.clock.now());
+  const forms = opts.forms ?? {};
   return render(
     c,
     `${inv.number ?? 'Proforma'} · ${inv.clientName}`,
@@ -253,18 +338,23 @@ async function viewPage(
         </h1>
         <div class="actions">
           {inv.pdfKey && (
-            <a href={`/invoices/${inv.id}/pdf`} role="button">
+            <a href={`/invoices/${inv.id}/pdf`} role="button" class="secondary">
               Open PDF
             </a>
           )}
+          {inv.pdfKey && canSend(inv.status) && (
+            <a href={`/invoices/${inv.id}/send`} role="button">
+              {sends.length ? 'Email again' : 'Email proforma'}
+            </a>
+          )}
           <form method="post" action={`/invoices/${inv.id}/duplicate`}>
-            <button type="submit" class="secondary">
+            <button type="submit" class="secondary outline">
               Duplicate as draft
             </button>
           </form>
         </div>
       </hgroup>
-      {notice && <Notice kind="error">{notice}</Notice>}
+      {opts.notice && <Notice kind="error">{opts.notice}</Notice>}
       {!inv.pdfKey && (
         <p class="notice" data-pdf-generate={inv.id} role="status" aria-live="polite">
           <span data-pdf-message>Creating the PDF…</span>{' '}
@@ -287,9 +377,27 @@ async function viewPage(
           </>
         )}
         {' · '}issued by {inv.issuedBy}
+        {inv.paidAt && (
+          <>
+            {' · '}paid on {formatDateLong(inv.paidAt)} ({inv.paidBy})
+          </>
+        )}
       </p>
+      {inv.taxInvoiceNo && (
+        <dl class="facts">
+          <dt>Tax invoice no.</dt>
+          <dd>{inv.taxInvoiceNo}</dd>
+          <dt>Tax invoice date</dt>
+          <dd>{inv.taxInvoiceDate ? formatDateLong(inv.taxInvoiceDate) : ''}</dd>
+        </dl>
+      )}
       <DocumentView doc={doc} />
-      {canCancel && <CancelForm id={inv.id} form={cancelForm} />}
+      <div class="lifecycle">
+        {canTransition(inv.status, 'paid') && <PaidForm id={inv.id} form={forms.paid ?? emptyForm({ paid_on: today })} />}
+        {canTransition(inv.status, 'converted') && <ConvertForm id={inv.id} form={forms.convert ?? emptyForm()} />}
+        {canTransition(inv.status, 'cancelled') && <CancelForm id={inv.id} form={forms.cancel ?? emptyForm()} />}
+      </div>
+      <SendHistory sends={sends} />
       {inv.internalNotes && (
         <p class="pre">
           <small>Internal notes: {inv.internalNotes}</small>
@@ -300,18 +408,31 @@ async function viewPage(
       </p>
       <script src="/pdf.js" defer></script>
     </>,
-    status,
+    opts.status ?? 200,
   );
 }
 
 function notDraft(c: Ctx, inv: InvoiceWithNames) {
-  return viewPage(
-    c,
-    inv,
-    emptyForm(),
-    409,
-    `This proforma is ${STATUS_LABELS[inv.status].toLowerCase()} and can no longer be changed.`,
-  );
+  return viewPage(c, inv, {
+    status: 409,
+    notice: `This proforma is ${STATUS_LABELS[inv.status].toLowerCase()} and can no longer be changed.`,
+  });
+}
+
+/** 409 for a status change the state machine does not allow from the current status. */
+function refused(c: Ctx, inv: InvoiceWithNames, action: string) {
+  return viewPage(c, inv, {
+    status: 409,
+    notice: `A ${STATUS_LABELS[inv.status].toLowerCase()} proforma cannot be ${action}.`,
+  });
+}
+
+/** A required date on or before today (Nepal time). */
+function pastDate(f: FormReader, name: string, label: string, today: string): string {
+  const v = f.date(name, label);
+  if (!v) f.check(name, `${label} is required.`);
+  else if (v > today) f.check(name, `${label} cannot be in the future.`);
+  return v ?? '';
 }
 
 function NewInvoiceForm(p: { form: FormState; clients: { id: string; name: string }[] }) {
@@ -587,11 +708,11 @@ export const invoiceRoutes = new Hono<AppEnv>()
     const deps = c.get('deps');
     const inv = await loadInvoice(c);
     if (!inv) return c.notFound();
-    if (!canTransition(inv.status, 'cancelled')) return notDraft(c, inv);
+    if (!canTransition(inv.status, 'cancelled')) return refused(c, inv, 'cancelled');
     const values = formValues(await c.req.parseBody());
     const f = new FormReader(values);
     const reason = f.text('reason', 'Reason', { max: 500 });
-    if (!f.ok) return viewPage(c, inv, { values, errors: f.errors }, 422);
+    if (!f.ok) return viewPage(c, inv, { forms: { cancel: { values, errors: f.errors } }, status: 422 });
     const now = deps.clock.now().toISOString();
     const user = c.get('user').email;
     await deps.db.batch([
@@ -600,6 +721,61 @@ export const invoiceRoutes = new Hono<AppEnv>()
         .set({ status: 'cancelled', cancelledAt: now, cancelledBy: user, cancelReason: reason, updatedAt: now })
         .where(and(eq(invoices.id, inv.id), inArray(invoices.status, ['issued', 'sent']))),
       auditEntry(deps, user, 'invoice', inv.id, 'cancel', { number: inv.number, reason }),
+    ]);
+    return c.redirect(`/invoices/${inv.id}`, 303);
+  })
+  .post('/invoices/:id/paid', async (c) => {
+    const deps = c.get('deps');
+    const inv = await loadInvoice(c);
+    if (!inv) return c.notFound();
+    if (!canTransition(inv.status, 'paid')) return refused(c, inv, 'marked paid');
+    const values = formValues(await c.req.parseBody());
+    const f = new FormReader(values);
+    const paidOn = pastDate(f, 'paid_on', 'Payment date', todayNpt(deps.clock.now()));
+    if (!f.ok) return viewPage(c, inv, { forms: { paid: { values, errors: f.errors } }, status: 422 });
+    const now = deps.clock.now().toISOString();
+    const user = c.get('user').email;
+    await deps.db.batch([
+      deps.db
+        .update(invoices)
+        .set({ status: 'paid', paidAt: paidOn, paidBy: user, updatedAt: now })
+        .where(and(eq(invoices.id, inv.id), inArray(invoices.status, ['issued', 'sent']))),
+      auditInvoiceIf(
+        deps,
+        user,
+        inv.id,
+        'paid',
+        sql`json_object('number', ${inv.number}, 'paid_on', ${paidOn})`,
+        sql`changes() = 1`,
+      ),
+    ]);
+    return c.redirect(`/invoices/${inv.id}`, 303);
+  })
+  .post('/invoices/:id/convert', async (c) => {
+    const deps = c.get('deps');
+    const inv = await loadInvoice(c);
+    if (!inv) return c.notFound();
+    if (!canTransition(inv.status, 'converted')) return refused(c, inv, 'marked converted before it is paid');
+    const values = formValues(await c.req.parseBody());
+    const f = new FormReader(values);
+    const no = f.text('tax_invoice_no', 'Tax invoice no.', { max: 50 });
+    const date = pastDate(f, 'tax_invoice_date', 'Tax invoice date', todayNpt(deps.clock.now()));
+    if (!f.ok) return viewPage(c, inv, { forms: { convert: { values, errors: f.errors } }, status: 422 });
+    const now = deps.clock.now().toISOString();
+    const user = c.get('user').email;
+    await deps.db.batch([
+      deps.db
+        .update(invoices)
+        .set({ status: 'converted', taxInvoiceNo: no, taxInvoiceDate: date, updatedAt: now })
+        .where(and(eq(invoices.id, inv.id), eq(invoices.status, 'paid'))),
+      auditInvoiceIf(
+        deps,
+        user,
+        inv.id,
+        'convert',
+        sql`json_object('number', ${inv.number}, 'tax_invoice_no', ${no}, 'tax_invoice_date', ${date})`,
+        sql`changes() = 1`,
+      ),
     ]);
     return c.redirect(`/invoices/${inv.id}`, 303);
   })

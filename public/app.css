@@ -148,3 +148,15 @@ table.totals td {
 .line {
   margin-bottom: 1rem;
 }
+.lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: start;
+}
+.lifecycle details {
+  flex: 1 1 18rem;
+}
+.lifecycle form button {
+  width: auto;
+}

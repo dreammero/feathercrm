@@ -278,6 +278,8 @@ audit_log: { id, at, actor_email, entity_type, entity_id, action, details_json }
 ```
 
 - Re-sending is allowed from `sent`, `paid` or `converted`; it adds another `invoice_sends` row and does not change status.
+- Send: the stored PDF must still hash to `pdf_sha256` before it is attached; the `invoice_sends` row, the status change and the audit entry are written in one batch only after the provider accepted the email (a provider failure records nothing). `sent_at` keeps the first send.
+- Mark paid stores the payment date the user enters (`paid_at`, ISO date, not in the future). Convert stores the tax invoice no. and date (not in the future).
 - Paid proformas cannot be cancelled.
 - To change an issued proforma: cancel it, then "Duplicate as draft" (a new draft with the same lines), then issue again.
 - The routes check transitions in `domain/invoice-state.ts`; the SQL trigger enforces the same table.
@@ -470,7 +472,7 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
 
 ## 16. Still needed from you
 
-- Before M5: a Brevo account, its API key, and the sender address (e.g. billing@merodream.com).
+- M5 (done): sender `billing@crm.merodream.com`. The subdomain is authenticated in Brevo (DKIM CNAMEs `brevo1/brevo2._domainkey.crm`, its own DMARC). The root domain's mail stays on Zoho. `crm.merodream.com` has no MX, so set a Reply-to (e.g. info@merodream.com) in Settings.
 - Before M3 is deployed: Garage running on the Coolify VPS at an HTTPS hostname (e.g. `s3.merodream.com`), with bucket `feather-crm` and one access key for it (README will have the exact steps).
 - Before M7: an API token for CI (`wrangler login` is done).
 - The original logo as PNG (≥ 400 px); the one in `spikes/assets` is cut from the sample PDF.
