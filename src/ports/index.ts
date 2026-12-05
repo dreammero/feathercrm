@@ -1,0 +1,75 @@
+// Interfaces business code depends on. Adapters live in src/adapters; src/platform/* wires them (PLAN.md §5).
+import type { BatchItem } from 'drizzle-orm/batch';
+import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
+import type * as schema from '../db/schema.ts';
+
+/** Drizzle database (D1 or libSQL). `batch` runs all statements in one transaction. */
+export type Db = BaseSQLiteDatabase<'async', unknown, typeof schema> & {
+  batch<U extends BatchItem<'sqlite'>, T extends Readonly<[U, ...U[]]>>(batch: T): Promise<unknown>;
+};
+
+export interface StoredFile {
+  body: ReadableStream<Uint8Array>;
+  contentType: string;
+  size: number;
+}
+
+export interface FileStore {
+  /** Returns false when `noOverwrite` is set and the key already exists. */
+  put(
+    key: string,
+    body: ReadableStream<Uint8Array> | ArrayBuffer | Uint8Array,
+    opts: { contentType: string; noOverwrite?: boolean },
+  ): Promise<boolean>;
+  get(key: string): Promise<StoredFile | null>;
+  delete(key: string): Promise<void>;
+}
+
+export interface MailAttachment {
+  filename: string;
+  content: Uint8Array;
+  contentType: string;
+}
+
+export interface SentMail {
+  to: string[];
+  cc?: string[];
+  from: { email: string; name: string };
+  replyTo?: string;
+  subject: string;
+  text: string;
+  html?: string;
+  attachments?: MailAttachment[];
+}
+
+export interface Mailer {
+  name: string;
+  send(mail: SentMail): Promise<{ messageId?: string }>;
+}
+
+export interface User {
+  email: string;
+}
+
+export interface Authenticator {
+  /** Returns the verified user, or null. Never trusts unsigned headers. */
+  verify(req: Request): Promise<User | null>;
+}
+
+export interface Clock {
+  now(): Date;
+}
+
+export interface Config {
+  /** Public origin of the app, e.g. https://crm.merodream.com. Used for CSRF checks and links in emails. */
+  appUrl: string;
+}
+
+export interface AppDeps {
+  db: Db;
+  files: FileStore;
+  mailer: Mailer;
+  auth: Authenticator;
+  clock: Clock;
+  config: Config;
+}

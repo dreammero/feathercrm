@@ -1,0 +1,78 @@
+import type { Context } from 'hono';
+import { html } from 'hono/html';
+import type { Child } from 'hono/jsx';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { AppEnv } from '../routes/env.ts';
+
+const NAV = [
+  ['/', 'Dashboard'],
+  ['/clients', 'Clients'],
+  ['/projects', 'Projects'],
+  ['/invoices', 'Proformas'],
+  ['/schedules', 'Recurring'],
+  ['/settings', 'Settings'],
+  ['/audit', 'Audit log'],
+] as const;
+
+function isCurrent(path: string, href: string) {
+  return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
+}
+
+export function Layout(props: { title: string; path: string; user?: string; children: Child }) {
+  return (
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="htmx-config" content='{"includeIndicatorStyles":false}' />
+        <title>{`${props.title} · Feather CRM`}</title>
+        <link rel="stylesheet" href="/vendor/pico.min.css" />
+        <link rel="stylesheet" href="/app.css" />
+        <script src="/vendor/htmx.min.js" defer></script>
+      </head>
+      <body>
+        <header class="container">
+          <nav>
+            <ul>
+              <li>
+                <strong>Feather CRM</strong>
+              </li>
+            </ul>
+            <ul class="nav-links">
+              {NAV.map(([href, label]) => (
+                <li>
+                  <a href={href} aria-current={isCurrent(props.path, href) ? 'page' : undefined}>
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <ul>
+              <li>
+                <small>{props.user}</small>
+              </li>
+            </ul>
+          </nav>
+        </header>
+        <main class="container">{props.children}</main>
+      </body>
+    </html>
+  );
+}
+
+export function render(c: Context<AppEnv>, title: string, body: Child, status: ContentfulStatusCode = 200) {
+  const page = (
+    <Layout title={title} path={c.req.path} user={c.get('user')?.email}>
+      {body}
+    </Layout>
+  );
+  return c.html(html`<!DOCTYPE html>${page}`, status);
+}
+
+export function Notice(props: { children: Child; kind?: 'ok' | 'error' }) {
+  return (
+    <p class={`notice ${props.kind ?? 'ok'}`} role={props.kind === 'error' ? 'alert' : 'status'}>
+      {props.children}
+    </p>
+  );
+}

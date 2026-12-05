@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "feather-crm",
+  "main": "src/platform/cloudflare.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "feather-crm",
+      "database_id": "3cea338d-f2c0-425d-9164-8509dac7d2cd",
+      "migrations_dir": "drizzle",
+    },
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "feather-crm-files" }],
+  "triggers": { "crons": ["15 0 * * *"] },
+  "vars": {
+    // Filled in at M7 (README: "Cloudflare Access"). Empty values make every request fail closed.
+    "APP_URL": "https://crm.merodream.com",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+  },
+}

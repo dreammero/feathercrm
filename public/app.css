@@ -1,0 +1,41 @@
+:root {
+  --brand: #b57edc;
+}
+header nav {
+  flex-wrap: wrap;
+}
+.nav-links a[aria-current='page'] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--brand);
+  text-decoration-thickness: 3px;
+}
+.notice {
+  padding: 0.75rem 1rem;
+  border-radius: var(--pico-border-radius);
+  border-left: 4px solid var(--pico-ins-color);
+  background: var(--pico-card-background-color);
+}
+.notice.error {
+  border-left-color: var(--pico-del-color);
+}
+.field-error {
+  color: var(--pico-del-color);
+}
+.logo-preview {
+  max-width: 120px;
+  display: block;
+  margin-bottom: 1rem;
+}
+code.details {
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+@media (max-width: 768px) {
+  header nav ul.nav-links {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+}

@@ -1,0 +1,4 @@
+# Local development only. Copy to .dev.vars.
+ENVIRONMENT=development
+DEV_USER_EMAIL=you@merodream.com
+APP_URL=http://localhost:8787

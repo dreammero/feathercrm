@@ -6,31 +6,32 @@ Status: **awaiting approval**. No application code exists yet; `spikes/` is thro
 
 ## 1. Decisions
 
-| Topic | Decision |
-|---|---|
-| Hosting plan | **Cloudflare Workers Free ($0/month)** |
-| PDF | Rendered **in the browser** with pdf-lib + embedded Arimo, uploaded once on issue (see §9; the spike shows server-side rendering does not fit the 10 ms CPU limit) |
-| Email | **Brevo** HTTP API behind a `Mailer` port |
-| Recurring | Cron creates **drafts** 15 days (per-schedule setting) before the period starts and emails one **approver address** from Settings; a person clicks Issue |
-| VAT per line | Each line has a `taxable` flag (default on). The per-invoice "VAT not applicable" switch turns all lines off |
-| Numbering | `PI-{FY}-{SEQ:4}`, counter per BS fiscal year, "next sequence" can be raised (never lowered) in Settings |
-| Backups | Nightly GitHub Action → `wrangler d1 export` → `age` encryption → rclone to personal Google Drive |
-| Domain | `crm.merodream.com` (DNS already on Cloudflare) behind Cloudflare Access; `workers.dev` disabled |
-| Paper / font | A4, Arimo (metric-compatible with Arial, used in the sample), brand colour `#B57EDC` |
-| Portability | Ports and adapters: the app can move to a self-hosted Node/Bun server with SQLite, S3/local files and SMTP (§5, M8) |
+| Topic        | Decision                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hosting plan | **Cloudflare Workers Free ($0/month)**                                                                                                                             |
+| PDF          | Rendered **in the browser** with pdf-lib + embedded Arimo, uploaded once on issue (see §9; the spike shows server-side rendering does not fit the 10 ms CPU limit) |
+| Email        | **Brevo** HTTP API behind a `Mailer` port                                                                                                                          |
+| Recurring    | Cron creates **drafts** 15 days (per-schedule setting) before the period starts and emails one **approver address** from Settings; a person clicks Issue           |
+| VAT per line | Each line has a `taxable` flag (default on). The per-invoice "VAT not applicable" switch turns all lines off                                                       |
+| Numbering    | `PI-{FY}-{SEQ:4}`, counter per BS fiscal year, "next sequence" can be raised (never lowered) in Settings                                                           |
+| Backups      | Nightly GitHub Action → `wrangler d1 export` → `age` encryption → rclone to personal Google Drive                                                                  |
+| Domain       | `crm.merodream.com` (DNS already on Cloudflare) behind Cloudflare Access; `workers.dev` disabled                                                                   |
+| Paper / font | A4, Arimo (metric-compatible with Arial, used in the sample), brand colour `#B57EDC`                                                                               |
+| Portability  | Ports and adapters: the app can move to a self-hosted Node/Bun server with SQLite, S3/local files and SMTP (§5, M8)                                                |
 
 ## 2. Spike results
 
 ### (a) PDF rendering (`spikes/src/render.ts`, `spikes/src/bench.ts`)
+
 CPU time per render of the Hotel Niwas sample, measured in V8 (Node 26, same engine as Workers). Each config ran in a fresh process; "cold" is the first render, including JIT.
 
-| Config | Cold | Warm median | Warm p90 | PDF size |
-|---|---|---|---|---|
-| Helvetica (built-in), no logo | 81 ms | 4.5 ms | 11.5 ms | 5 KB |
-| Helvetica + JPEG logo | 84 ms | 4.9 ms | 14.5 ms | 27 KB |
-| Helvetica + PNG logo | 169 ms | 16 ms | 21 ms | 22 KB |
-| Arimo embedded (subset) + JPEG logo | 210 ms | 24 ms | 59 ms | 48 KB |
-| Arimo embedded (subset) + PNG logo | 172 ms | 31 ms | 59 ms | 42 KB |
+| Config                              | Cold   | Warm median | Warm p90 | PDF size |
+| ----------------------------------- | ------ | ----------- | -------- | -------- |
+| Helvetica (built-in), no logo       | 81 ms  | 4.5 ms      | 11.5 ms  | 5 KB     |
+| Helvetica + JPEG logo               | 84 ms  | 4.9 ms      | 14.5 ms  | 27 KB    |
+| Helvetica + PNG logo                | 169 ms | 16 ms       | 21 ms    | 22 KB    |
+| Arimo embedded (subset) + JPEG logo | 210 ms | 24 ms       | 59 ms    | 48 KB    |
+| Arimo embedded (subset) + PNG logo  | 172 ms | 31 ms       | 59 ms    | 42 KB    |
 
 - **Conclusion:** no variant fits the Free plan's 10 ms limit reliably (cold starts and p90 exceed it). Rendering happens in the browser, where there is no limit, so the embedded Arimo variant is used (consistent look in every PDF viewer).
 - **Runs in workerd:** `wrangler dev` served `/pdf` in both modes. The output is byte-identical in size to Node, so rendering is deterministic for a given snapshot and fixed creation date.
@@ -38,13 +39,15 @@ CPU time per render of the Hotel Niwas sample, measured in V8 (Node 26, same eng
 - **To confirm after login:** `cd spikes && pnpm deploy && pnpm tail`, then open `/pdf?mode=standard` to see real `cpuTime`. This only matters if we move to Workers Paid.
 
 ### (b) Email (`spikes/src/worker.ts`, route `POST /mail?to=`)
+
 - **Written, not run yet:** it needs a Brevo API key and a verified sender. To run it: put `BREVO_API_KEY` and `MAIL_FROM` in `spikes/.dev.vars`, `pnpm dev`, then `curl -X POST 'http://localhost:8787/mail?to=you@example.com'`.
 - **What to check:** the attachment opens, SPF and DKIM `pass` in the received headers (Brevo domain authentication on merodream.com), and whether the free tier adds Brevo branding to transactional mail.
 
 ### (c) BS dates (`nepali-date-converter` 3.4.2)
+
 - Works in workerd. 2025-10-14 → 2082-06-28 BS; FY 2082-83 starts 2025-07-17; FY 2083-84 starts 2026-07-17 (months are 0-indexed in the API).
 - **Supported range ends at 2090-12-30 BS (about April 2034).** A test fails once today + 2 years is outside the library's range, so the library gets updated in time.
-- It uses local-time getters on `Date`. Our wrapper always passes `Date.UTC(y, m-1, d)`; Workers run in UTC. A test runs with `TZ=Asia/Kathmandu` to guard against that.
+- It uses local-time getters on `Date`. Our wrapper passes local noon, so local and UTC getters give the same calendar day in any time zone.
 
 ## 3. Architecture
 
@@ -110,24 +113,25 @@ Business code (`domain/`, `routes/`, `jobs/`) imports only from `ports/`, `db/` 
 
 ```ts
 interface AppDeps {
-  db: Db;                     // Drizzle (sqlite-core) + atomic(statements[])
-  files: FileStore;           // put(key, body, {noOverwrite, contentType}), get, head, delete
-  mailer: Mailer;             // send({to, cc?, from, replyTo?, subject, html, text, attachments?})
-  auth: Authenticator;        // verify(req) → { email } | null
-  clock: Clock;               // now(): Date; todayNpt(): 'YYYY-MM-DD'
-  config: Config;             // appUrl, accessTeamDomain, accessAud, mail from, upload limit
+  db: Db; // Drizzle (sqlite-core); db.batch([...]) = one transaction
+  files: FileStore; // put(key, body, {noOverwrite, contentType}), get, head, delete
+  mailer: Mailer; // send({to, cc?, from, replyTo?, subject, html, text, attachments?})
+  auth: Authenticator; // verify(req) → { email } | null
+  clock: Clock; // now(): Date; todayNpt(): 'YYYY-MM-DD'
+  config: Config; // appUrl, accessTeamDomain, accessAud, mail from, upload limit
 }
 ```
 
-| Port | MVP adapter | Self-host adapter (M8) |
-|---|---|---|
-| Db | D1 via `drizzle-orm/d1`; `atomic` = `db.batch()` | `drizzle-orm/libsql` or `better-sqlite3`; `atomic` = transaction. Same schema, migrations and triggers (plain SQLite) |
-| FileStore | R2 binding; `noOverwrite` = `onlyIf: { etagDoesNotMatch: '*' }` | S3-compatible via `aws4fetch` (MinIO, B2) or local filesystem |
-| Mailer | Brevo HTTP API | SMTP2GO HTTP, SMTP (Node), Cloudflare `send_email` (on Paid) |
-| Authenticator | Cloudflare Access JWT (`jose`, remote JWKS, `iss` + `aud` + `exp` + `nbf`) | Same, behind Cloudflare Tunnel; or forward-auth header from oauth2-proxy/Authelia |
-| Scheduler | Cron Trigger → `scheduled` | system cron → `node dist/job-daily.js` |
+| Port          | MVP adapter                                                                | Self-host adapter (M8)                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Db            | D1 via `drizzle-orm/d1`; `db.batch()`                                      | `drizzle-orm/libsql` (local file or server), whose `db.batch()` is also one transaction. Same schema, migrations and triggers (plain SQLite) |
+| FileStore     | R2 binding; `noOverwrite` = `onlyIf: { etagDoesNotMatch: '*' }`            | S3-compatible via `aws4fetch` (MinIO, B2) or local filesystem                                                                                |
+| Mailer        | Brevo HTTP API                                                             | SMTP2GO HTTP, SMTP (Node), Cloudflare `send_email` (on Paid)                                                                                 |
+| Authenticator | Cloudflare Access JWT (`jose`, remote JWKS, `iss` + `aud` + `exp` + `nbf`) | Same, behind Cloudflare Tunnel; or forward-auth header from oauth2-proxy/Authelia                                                            |
+| Scheduler     | Cron Trigger → `scheduled`                                                 | system cron → `node dist/job-daily.js`                                                                                                       |
 
 **Move-off-Cloudflare runbook (README):**
+
 1. Restore the latest D1 export into a SQLite file (`sqlite3 app.db < dump.sql`).
 2. `rclone sync r2:feather-crm s3:…` (keys unchanged).
 3. Start the Node entry with `.env`.
@@ -136,6 +140,7 @@ interface AppDeps {
 ## 6. Data model
 
 Conventions:
+
 - IDs are ULIDs (text, sortable by creation time; generated with a ~20-line helper on `crypto.getRandomValues`, no dependency).
 - Money is **integer paisa**; VAT rate is in **basis points**; quantity is in **thousandths** (`qty_milli`, so 1 = 1000, 0.5 = 500).
 - Dates are ISO `YYYY-MM-DD` (AD); timestamps are ISO-8601 UTC strings; booleans are `integer` 0/1.
@@ -194,6 +199,7 @@ audit_log: { id, at, actor_email, entity_type, entity_id, action, details_json }
 ```
 
 **Triggers** (`drizzle/0001_triggers.sql`, hand-written custom migration; uppercase `BEGIN … END`):
+
 - `invoices_frozen` BEFORE UPDATE ON invoices WHEN `OLD.status <> 'draft'` and any frozen column changed (`NEW.x IS NOT OLD.x`) → `RAISE(ABORT, 'issued proforma is immutable')`.
   - Frozen = every column except `status, sent_at, paid_at, paid_by, tax_invoice_no, tax_invoice_date, cancelled_at, cancelled_by, cancel_reason, updated_at`, plus `pdf_key` and `pdf_sha256`, which may change only from NULL.
   - A test reads `PRAGMA table_info(invoices)` and fails if a column is in neither list, so new columns cannot slip through.
@@ -208,6 +214,7 @@ audit_log: { id, at, actor_email, entity_type, entity_id, action, details_json }
 `roundHalfUp(n, d)` uses BigInt so a value × 10000 never exceeds 2^53. All amounts are ≥ 0, so "half up" equals "half away from zero".
 
 **VAT-exclusive mode** (rates entered without VAT):
+
 1. Each line: `amount = roundHalfUp(rate × qty_milli, 1000)`.
 2. `subtotal = Σ amount` (all lines); `taxableBase = Σ amount` over taxable lines.
 3. `discount = min(discount_input, taxableBase)`; the discount reduces taxable lines only.
@@ -215,6 +222,7 @@ audit_log: { id, at, actor_email, entity_type, entity_id, action, details_json }
 5. `total = subtotal − discount + vat`.
 
 **VAT-inclusive mode** (the user enters gross amounts; non-taxable lines are entered as they are):
+
 1. `grossTaxable = Σ roundHalfUp(rate_input × qty_milli, 1000)` over taxable lines, minus the gross discount.
 2. `taxable = roundHalfUp(grossTaxable × 10000, 10000 + bps)`; `vat = grossTaxable − taxable`. So **taxable + vat equals the entered gross total exactly**.
 3. Net line amounts: each taxable line's gross × 10000/(10000+bps), allocated by largest remainder so Σ net lines = `roundHalfUp(Σ gross lines × 10000, 10000+bps)`. Then `discount = Σ net lines − taxable`. The displayed rate is `amount / qty`, rounded.
@@ -227,6 +235,7 @@ audit_log: { id, at, actor_email, entity_type, entity_id, action, details_json }
   - Property test over 10,000 random invoices: `taxable + vat + nonTaxable == total` and line sums are consistent in both modes.
 
 **Amount in words** (`domain/words.ts`): Indian system (crore 10⁷, lakh 10⁵, thousand, hundred), recursive above 99 crore ("one hundred twenty crore"), hyphenated tens ("twenty-five"), sentence case, singular "rupee"/"paisa" handled, always ending in "only".
+
 - 17,000.00 → "Seventeen thousand rupees only"
 - 1,25,000.50 → "One lakh twenty-five thousand rupees and fifty paisa only"
 - 0.75 → "Seventy-five paisa only"
@@ -264,15 +273,18 @@ audit_log: { id, at, actor_email, entity_type, entity_id, action, details_json }
 ## 9. Issue, numbering and PDF
 
 **Fiscal year** (`domain/fy.ts`):
+
 - `fyOf(adDate)`: convert to BS; if BS month ≥ Shrawan (index 3), FY start = BS year, else BS year − 1; label `YYYY-YY` (e.g. `2082-83`).
 - `todayNpt()` = UTC now + 5 h 45 min, date part only.
 
 **Number format:**
+
 - Tokens: `{FY}` and `{SEQ:n}` (zero-padded to n digits).
 - Settings validation requires both tokens, `{FY}` before `{SEQ:n}`, and only characters `[A-Za-z0-9/_-]` outside them.
 - The template is compiled into SQL parameters: `prefix`, `middle`, `suffix`, `pad`.
 
-**Issue (`POST /invoices/:id/issue`), one `atomic()` batch = one SQLite transaction:**
+**Issue (`POST /invoices/:id/issue`), one `db.batch()` = one SQLite transaction:**
+
 ```sql
 INSERT INTO invoice_counters (fy, next_seq) VALUES (:fy, 1) ON CONFLICT (fy) DO NOTHING;
 UPDATE invoices SET
@@ -285,12 +297,14 @@ UPDATE invoice_counters SET next_seq = next_seq + 1
  WHERE fy = :fy AND EXISTS (SELECT 1 FROM invoices WHERE id = :id AND fy = :fy AND seq = invoice_counters.next_seq);
 INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHERE id = :id AND issued_at = :now);
 ```
+
 - D1 runs a batch as one transaction and serialises writes, so two concurrent issues cannot read the same `next_seq`. `UNIQUE(fy, seq)` and `UNIQUE(number)` are the backstop.
 - If the invoice was not a draft, nothing changes and the route reports "already issued".
 - Numbers are never reused: cancelled proformas keep theirs.
 - Before the batch, the route recomputes totals from the items and validates them (≥ 1 line, client not archived).
 
 **PDF (browser):**
+
 1. The issue response (HTMX) loads `/invoices/:id/document.json`: the frozen `DocumentSnapshot` (seller + client snapshots, items, totals, words, formatted strings).
 2. `public/pdf.js` renders it with pdf-lib + Arimo (creation date = `issued_at`, so re-rendering gives the same bytes) and uploads it with `PUT /invoices/:id/pdf` (raw body, no multipart, cheap on CPU).
 3. The server checks: status ≠ draft, `pdf_key IS NULL`, body ≤ 2 MB, starts with `%PDF-`, contains the invoice number string.
@@ -304,7 +318,7 @@ INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHER
 
 - **Period:** `periodEnd(start, freq) = addMonths(start, 1|3|12) − 1 day`. `addMonths` keeps `anchor_date`'s day-of-month and clamps it to the month's length, so 31 Jan → 28/29 Feb → 31 Mar with no drift.
 - **Due:** a schedule is due when `todayNpt() ≥ next_period_start − lead_days` and it is active.
-- **Daily job:** for each due schedule (at most 20 per run, to stay within 10 ms CPU and 50 D1 queries), one `atomic()` batch:
+- **Daily job:** for each due schedule (at most 20 per run, to stay within 10 ms CPU and 50 D1 queries), one `db.batch()`:
   1. `INSERT INTO invoices (…, schedule_id, period_start) … ON CONFLICT (schedule_id, period_start) DO NOTHING`.
   2. Insert the items with `period_from`/`period_to` set to the new period. The printed line "(From Sep 21, 2026 – Sep 20, 2027) – reference" is generated from these structured fields, so nothing is rewritten in text.
   3. `UPDATE recurring_schedules SET next_period_start = :next WHERE id = :id AND next_period_start = :current` (a compare-and-set, so two concurrent runs cannot both advance it).
@@ -316,18 +330,18 @@ INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHER
 
 All routes require a verified Access identity. Mutations are `POST` (forms) or `PUT` (raw uploads) and pass the CSRF check. An "HTMX" route returns a partial when the `HX-Request` header is present, and a full page otherwise.
 
-| Area | Pages (GET) | Actions |
-|---|---|---|
-| Dashboard | `/` | — |
-| Clients | `/clients?q=&archived=`, `/clients/new`, `/clients/:id`, `/clients/:id/edit` | `POST /clients`, `POST /clients/:id`, `POST /clients/:id/archive`, `POST /clients/:id/unarchive` |
-| Contacts (HTMX rows on client page) | `/clients/:id/contacts/new`, `/contacts/:id/edit` | `POST /clients/:id/contacts`, `POST /contacts/:id`, `POST /contacts/:id/delete` |
-| Projects | `/projects?client=&status=`, `/projects/new`, `/projects/:id`, `/projects/:id/edit` | `POST /projects`, `POST /projects/:id` |
-| Project files | listed on `/projects/:id`; `GET /files/:id` (download, `Content-Disposition: attachment`) | `PUT /projects/:id/files?name=` (raw body ≤ 25 MB, MIME allow-list), `POST /files/:id/delete` |
-| Proformas | `/invoices?status=&client=`, `/invoices/new?client=&project=`, `/invoices/:id` (editor if draft, read-only otherwise), `/invoices/:id/document.json`, `/invoices/:id/pdf`, `/invoices/:id/send` (compose) | `POST /invoices`, `POST /invoices/:id` (save draft), `POST /invoices/:id/lines` (HTMX add row), `POST /invoices/:id/totals` (HTMX live totals), `POST /invoices/:id/delete`, `POST /invoices/:id/issue`, `PUT /invoices/:id/pdf`, `POST /invoices/:id/send`, `POST /invoices/:id/paid`, `POST /invoices/:id/convert`, `POST /invoices/:id/cancel`, `POST /invoices/:id/duplicate` |
-| Schedules | `/schedules`, `/schedules/new`, `/schedules/:id` | `POST /schedules`, `POST /schedules/:id`, `POST /schedules/:id/toggle`, `POST /schedules/:id/run` (create the next draft now) |
-| Settings | `/settings`, `GET /settings/logo` | `POST /settings`, `PUT /settings/logo` (PNG/JPEG ≤ 1 MB), `POST /settings/counters` (raise next sequence) |
-| Audit | `/audit?entity=&id=` | — |
-| Static | `/assets/*` (Workers static assets, served after Access) | — |
+| Area                                | Pages (GET)                                                                                                                                                                                               | Actions                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard                           | `/`                                                                                                                                                                                                       | —                                                                                                                                                                                                                                                                                                                                                                                 |
+| Clients                             | `/clients?q=&archived=`, `/clients/new`, `/clients/:id`, `/clients/:id/edit`                                                                                                                              | `POST /clients`, `POST /clients/:id`, `POST /clients/:id/archive`, `POST /clients/:id/unarchive`                                                                                                                                                                                                                                                                                  |
+| Contacts (HTMX rows on client page) | `/clients/:id/contacts/new`, `/contacts/:id/edit`                                                                                                                                                         | `POST /clients/:id/contacts`, `POST /contacts/:id`, `POST /contacts/:id/delete`                                                                                                                                                                                                                                                                                                   |
+| Projects                            | `/projects?client=&status=`, `/projects/new`, `/projects/:id`, `/projects/:id/edit`                                                                                                                       | `POST /projects`, `POST /projects/:id`                                                                                                                                                                                                                                                                                                                                            |
+| Project files                       | listed on `/projects/:id`; `GET /files/:id` (download, `Content-Disposition: attachment`)                                                                                                                 | `PUT /projects/:id/files?name=` (raw body ≤ 25 MB, MIME allow-list), `POST /files/:id/delete`                                                                                                                                                                                                                                                                                     |
+| Proformas                           | `/invoices?status=&client=`, `/invoices/new?client=&project=`, `/invoices/:id` (editor if draft, read-only otherwise), `/invoices/:id/document.json`, `/invoices/:id/pdf`, `/invoices/:id/send` (compose) | `POST /invoices`, `POST /invoices/:id` (save draft), `POST /invoices/:id/lines` (HTMX add row), `POST /invoices/:id/totals` (HTMX live totals), `POST /invoices/:id/delete`, `POST /invoices/:id/issue`, `PUT /invoices/:id/pdf`, `POST /invoices/:id/send`, `POST /invoices/:id/paid`, `POST /invoices/:id/convert`, `POST /invoices/:id/cancel`, `POST /invoices/:id/duplicate` |
+| Schedules                           | `/schedules`, `/schedules/new`, `/schedules/:id`                                                                                                                                                          | `POST /schedules`, `POST /schedules/:id`, `POST /schedules/:id/toggle`, `POST /schedules/:id/run` (create the next draft now)                                                                                                                                                                                                                                                     |
+| Settings                            | `/settings`, `GET /settings/logo`                                                                                                                                                                         | `POST /settings`, `PUT /settings/logo` (PNG/JPEG ≤ 1 MB), `POST /settings/counters` (raise next sequence)                                                                                                                                                                                                                                                                         |
+| Audit                               | `/audit?entity=&id=`                                                                                                                                                                                      | —                                                                                                                                                                                                                                                                                                                                                                                 |
+| Static                              | `/assets/*` (Workers static assets, served after Access)                                                                                                                                                  | —                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## 12. Security
 
@@ -347,16 +361,16 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
 
 ## 13. Free plan usage estimate (README)
 
-| Resource | Free limit | Expected |
-|---|---|---|
-| Worker requests | 100,000/day | < 3,000/day (10 users) |
-| CPU per request | 10 ms | CRUD ≈ 1–3 ms (JWT verify via WebCrypto + JSX); uploads stream, no parsing |
-| D1 rows read / written | 5M / 100k per day | < 50k / < 1k per day |
-| D1 storage | 500 MB per DB | < 20 MB per year |
-| R2 | 10 GB, 1M Class A, 10M Class B per month | Files: depends on uploads (watch the 10 GB); PDFs ≈ 50 KB × a few hundred per year |
-| Cron triggers | 5 per account | 1 |
-| Brevo | 300 emails/day | < 20/day |
-| Total cost | — | **$0/month** (R2 may need a card on file) |
+| Resource               | Free limit                               | Expected                                                                           |
+| ---------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| Worker requests        | 100,000/day                              | < 3,000/day (10 users)                                                             |
+| CPU per request        | 10 ms                                    | CRUD ≈ 1–3 ms (JWT verify via WebCrypto + JSX); uploads stream, no parsing         |
+| D1 rows read / written | 5M / 100k per day                        | < 50k / < 1k per day                                                               |
+| D1 storage             | 500 MB per DB                            | < 20 MB per year                                                                   |
+| R2                     | 10 GB, 1M Class A, 10M Class B per month | Files: depends on uploads (watch the 10 GB); PDFs ≈ 50 KB × a few hundred per year |
+| Cron triggers          | 5 per account                            | 1                                                                                  |
+| Brevo                  | 300 emails/day                           | < 20/day                                                                           |
+| Total cost             | —                                        | **$0/month** (R2 may need a card on file)                                          |
 
 ## 14. Backups and restore
 
@@ -374,31 +388,36 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
 Every milestone: business-rule tests first, implement, `pnpm check` (typecheck + lint + test) green, a short summary to you, then one commit.
 
 **M1 Skeleton**
-- Work: pnpm project; TS strict; ESLint + Prettier; Vitest 4 + `@cloudflare/vitest-pool-workers`; Hono app with ports and the Cloudflare composition root; Access JWT middleware; CSRF and security headers; layout (Pico.css + htmx vendored); full Drizzle schema + migrations + trigger migration; settings page incl. logo upload; audit helper; `ci.yml` (check only).
+
+- Work: pnpm project; TS strict; ESLint + Prettier; Vitest 5 + `@cloudflare/vitest-plugin` (renamed from `vitest-pool-workers`); Hono app with ports and the Cloudflare composition root; Access JWT middleware; CSRF and security headers; layout (Pico.css + htmx vendored); full Drizzle schema + migrations + trigger migration; settings page incl. logo upload; audit helper; `ci.yml` (check only).
 - Acceptance:
   - JWT tests: valid → 200; missing, expired, wrong `aud` or wrong `iss` → 401/403.
   - A trigger test (raw SQL UPDATE of an issued invoice fails) and the "every column classified" test pass.
   - Saving settings writes an audit row; `pnpm dev` shows the settings page.
 
 **M2 Clients and contacts**
+
 - Acceptance:
   - Create, edit, archive and unarchive; archived clients are hidden from lists and pickers.
   - Contacts are added and edited inline (HTMX); only one billing contact per client is possible.
   - Validation messages appear next to the fields; every change is audited.
 
 **M3 Projects and files**
+
 - Acceptance:
   - Filters by client and status.
   - Upload ≤ 25 MB succeeds; 25 MB + 1 byte and disallowed types are rejected with a clear message.
   - Download works only through the Worker; delete removes the R2 object and the row; everything is audited.
 
 **M4 Proforma editor, issue, PDF**
+
 - Tests first: money (both modes, 17,000 case, Plant Basti, discount, VAT N/A, property test); words (paisa, lakh, crore, singular, zero rupees); FY boundaries (Ashadh end / Shrawan 1); numbering format compile; concurrency (10 parallel issues → 10 unique consecutive numbers); immutability via route, repo and raw SQL; state machine.
 - Acceptance:
   - The Hotel Niwas proforma recreated in the app gives 15,044.25 / 1,955.75 / 17,000.00, "Seventeen thousand rupees only", and a PDF that matches the sample layout.
   - Cancel and Duplicate as draft work; the "no Tax Invoice" test passes.
 
 **M5 Email and tracking**
+
 - Work: Mailer port + Brevo adapter + fake; editable subject/body template with `{client_name} {number} {total} {due_date} {company_name}`; the billing contact is the default recipient; `invoice_sends` row with the PDF hash; mark paid; convert (tax invoice no. + date); cancel with reason.
 - Acceptance:
   - Fake-mailer tests check that the attachment bytes equal the stored PDF (hash).
@@ -406,6 +425,7 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
   - All actions appear in the audit log.
 
 **M6 Recurring**
+
 - Acceptance:
   - Schedule CRUD with template lines.
   - Period maths tests (month-end clamping, quarterly, yearly, roll-forward from Sep 21, 2025 – Sep 20, 2026 to Sep 21, 2026 – Sep 20, 2027).
@@ -413,6 +433,7 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
   - The approval email lists links to the drafts.
 
 **M7 Dashboard, backups, CI/CD, deploy**
+
 - Acceptance:
   - Dashboard: unpaid proformas (issued/sent with total and age), active projects, next 30 days of recurring drafts.
   - `backup.yml` produces an encrypted dump on Drive and a restore is rehearsed once.
@@ -420,6 +441,7 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
   - The app is live at `crm.merodream.com` behind Access; the definition-of-done checklist is ticked.
 
 **M8 Self-host (optional, post-MVP)**
+
 - Work: Node entry; libSQL/SQLite adapter; S3/local `FileStore`; SMTP mailer; server-side PDF option; Dockerfile + compose; system-cron job.
 - Acceptance: the same test suite passes against the Node adapters; a restored backup runs locally in Docker.
 

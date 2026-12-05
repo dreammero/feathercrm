@@ -3,28 +3,34 @@
 Internal clients/projects/**proforma** tool for Dream Mero Pvt. Ltd., on Cloudflare Workers **Free** (Hono JSX + HTMX, D1/Drizzle, R2, Access, Cron, Brevo). Design, schema, algorithms and milestones: [PLAN.md](PLAN.md). Read the PLAN.md section for the area you touch before changing it.
 
 ## Working agreement
+
 - Work milestone by milestone (PLAN.md §15). For each one, write the business-rule tests first, then implement and get `pnpm check` green. Then give a short summary with how to try it, make one commit, and wait for approval before the next milestone.
 - Stack, scope or data-rule changes go to the user as a question first.
 - Unclear Nepali tax rules go into the README under "confirm with our tax advisor", stated as open questions.
 
 ## Proforma, never tax invoice
+
 Every document is a **PROFORMA INVOICE** and carries the proforma note. The words "Tax invoice" appear only in the note text and in the reconciliation fields ("Tax invoice no.", "Tax invoice date"). A test enforces this.
 
 ## Money and dates
+
 - Money is integer **paisa**, VAT rate is **basis points** (1300), quantity is **qty_milli** (1000 = 1). All arithmetic goes through `src/domain/money.ts` (`roundHalfUp` uses BigInt). Floats appear only when formatting for display.
-- Business "today" is **Nepal time** (UTC+5:45) via `clock.todayNpt()`; the cron and Workers run in UTC. Stored dates are ISO AD `YYYY-MM-DD`.
-- `nepali-date-converter`: months are 0-indexed, and it reads local-time getters. Always go through `src/domain/fy.ts`, which passes `Date.UTC(...)`. Its data ends at 2090-12-30 BS.
+- Business "today" is **Nepal time** (UTC+5:45) via `todayNpt(deps.clock.now())` (`src/domain/clock.ts`); the cron and Workers run in UTC. Stored dates are ISO AD `YYYY-MM-DD`.
+- `nepali-date-converter`: months are 0-indexed, and it reads local-time getters. Always go through `src/domain/fy.ts`, which passes local noon so local and UTC getters agree on the day. Its data ends at 2090-12-30 BS.
 
 ## Architecture rules
+
 - **Ports**: `domain/`, `routes/` and `jobs/` import only `ports/`, `db/` and `domain/`. Cloudflare APIs and `adapters/` are wired in `src/platform/*` only. ESLint enforces this; the app must stay self-hostable (PLAN.md §5).
 - **10 ms CPU** per request and cron run (Free plan): PDFs render in the browser (`src/pdf/render.ts`, bundled to `public/pdf.js`). Uploads are raw `PUT` bodies streamed to R2, never multipart-parsed. Cron work is capped per run.
 - **Immutability**: an issued invoice and its items are frozen by SQLite triggers (`drizzle/0001_triggers.sql`) as well as in code. A new `invoices` column must be added to either the frozen list or the mutable list in the trigger migration; the column-classification test fails otherwise.
-- **Atomic writes** (issue/numbering, cron draft creation) use `db.atomic()` = one D1 `batch()` transaction. D1 rejects `BEGIN`/`COMMIT`.
+- **Atomic writes** (issue/numbering, cron draft creation) use `deps.db.batch([...])`: one transaction on D1 and on libSQL. D1 rejects `BEGIN`/`COMMIT`; put the `auditEntry(...)` in the same batch as the change.
 - **Migrations**: schema changes go in `src/db/schema.ts`, then `pnpm db:generate`. Triggers live in custom migrations (`drizzle-kit generate --custom`) with uppercase `BEGIN … END` (lowercase breaks on remote D1). Apply with `wrangler d1 migrations apply`.
 - R2 keys: `projects/{projectId}/{ulid}-{filename}`, `invoices/{FY}/{number}.pdf` (written with no-overwrite), `settings/logo.{png|jpg}`.
 
 ## Commands
+
 - `pnpm check`: typecheck + lint + tests (run before every commit).
 - `pnpm dev`: local dev; `.dev.vars` with `ENVIRONMENT=development` turns on the fake Access identity.
-- Vitest stays on 4.x: `@cloudflare/vitest-pool-workers` does not support 5 yet.
+- Tests run inside workerd via `@cloudflare/vitest-plugin` (the renamed `vitest-pool-workers`); migrations from `drizzle/` are applied in `test/setup.ts`.
+- After changing `wrangler.jsonc` bindings or vars, run `pnpm cf-typegen` and commit `worker-configuration.d.ts`.
 - `spikes/` is a throwaway Phase 1 experiment with its own `package.json`. It is deleted after M4.
