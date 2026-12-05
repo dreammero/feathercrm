@@ -1,14 +1,16 @@
 // Composition root for Cloudflare Workers: bindings and secrets → AppDeps → Hono app.
 import { accessAuthenticator, devAuthenticator } from '../adapters/access-jwt.ts';
+import { brevoMailer } from '../adapters/brevo.ts';
 import { d1Db } from '../adapters/d1.ts';
 import { s3FileStore } from '../adapters/s3.ts';
 import { buildApp } from '../app.tsx';
-import type { AppDeps, FileStore, Mailer } from '../ports/index.ts';
+import { MailError, type AppDeps, type FileStore, type Mailer } from '../ports/index.ts';
 
 // Secrets (wrangler secret put) and local-only vars (.dev.vars) are not in the generated Env.
 type WorkerEnv = Env & {
   S3_ACCESS_KEY_ID?: string;
   S3_SECRET_ACCESS_KEY?: string;
+  BREVO_API_KEY?: string;
   ENVIRONMENT?: string;
   DEV_USER_EMAIL?: string;
 };
@@ -16,7 +18,7 @@ type WorkerEnv = Env & {
 const notConfiguredMailer: Mailer = {
   name: 'none',
   async send() {
-    throw new Error('Email sending is not configured yet.');
+    throw new MailError('Email sending is not configured: set the BREVO_API_KEY secret (README, "Email").');
   },
 };
 
@@ -41,7 +43,7 @@ function depsFor(env: WorkerEnv): AppDeps {
   return {
     db: d1Db(env.DB),
     files: filesFor(env),
-    mailer: notConfiguredMailer,
+    mailer: env.BREVO_API_KEY ? brevoMailer({ apiKey: env.BREVO_API_KEY }) : notConfiguredMailer,
     auth: dev
       ? devAuthenticator(env.DEV_USER_EMAIL ?? 'dev@localhost')
       : accessAuthenticator({ teamDomain: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD }),

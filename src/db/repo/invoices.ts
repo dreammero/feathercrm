@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
 import type { ClientSnapshot, DocumentItem, SellerSnapshot } from '../../domain/document.ts';
 import type { Db } from '../../ports/index.ts';
-import { clients, invoiceItems, invoices, projects, type InvoiceStatus, type settings } from '../schema.ts';
+import { clients, invoiceItems, invoiceSends, invoices, projects, type InvoiceStatus, type settings } from '../schema.ts';
 
 export type Invoice = typeof invoices.$inferSelect;
 export type InvoiceItem = typeof invoiceItems.$inferSelect;
@@ -40,6 +40,12 @@ export async function getInvoice(db: Db, id: string): Promise<InvoiceWithNames |
 
 export function itemsOf(db: Db, invoiceId: string) {
   return db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId)).orderBy(asc(invoiceItems.position));
+}
+
+export type InvoiceSend = typeof invoiceSends.$inferSelect;
+
+export function sendsOf(db: Db, invoiceId: string) {
+  return db.select().from(invoiceSends).where(eq(invoiceSends.invoiceId, invoiceId)).orderBy(desc(invoiceSends.sentAt));
 }
 
 export const toDocumentItem = (i: InvoiceItem): DocumentItem => ({

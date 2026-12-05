@@ -17,6 +17,14 @@ document.addEventListener(
   true,
 );
 
+// A form with data-submit-once disables its buttons once submitted (after any confirm), so a double click sends one email.
+document.addEventListener('submit', (e) => {
+  const form = e.target;
+  if (!(form instanceof HTMLFormElement) || !('submitOnce' in form.dataset) || e.defaultPrevented) return;
+  // Disabled after the submission data is collected, so the submitter's own value is still sent.
+  setTimeout(() => form.querySelectorAll('button').forEach((b) => (b.disabled = true)));
+});
+
 // Proforma editor: add a line from the <template>, remove a line. Both refresh the live totals via a change event.
 document.addEventListener('click', (e) => {
   const target = e.target instanceof Element ? e.target : null;

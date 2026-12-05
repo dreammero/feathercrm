@@ -8,6 +8,7 @@ import { fileRoutes } from './routes/files.tsx';
 import type { AppEnv } from './routes/env.ts';
 import { homeRoutes } from './routes/home.tsx';
 import { invoicePdfRoutes } from './routes/invoice-pdf.ts';
+import { invoiceSendRoutes } from './routes/invoice-send.tsx';
 import { invoiceRoutes } from './routes/invoices.tsx';
 import { projectRoutes } from './routes/projects.tsx';
 import { settingsRoutes } from './routes/settings.tsx';
@@ -59,6 +60,7 @@ export function buildApp(deps: AppDeps) {
   app.route('/', projectRoutes);
   app.route('/', fileRoutes);
   app.route('/', invoicePdfRoutes);
+  app.route('/', invoiceSendRoutes);
   app.route('/', invoiceRoutes);
   app.route('/', auditRoutes);
 

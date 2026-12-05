@@ -44,7 +44,12 @@ export interface SentMail {
 
 export interface Mailer {
   name: string;
+  /** Throws MailError with a message fit to show the user when the provider refuses or cannot be reached. */
   send(mail: SentMail): Promise<{ messageId?: string }>;
+}
+
+export class MailError extends Error {
+  override name = 'MailError';
 }
 
 export interface User {

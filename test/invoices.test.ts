@@ -1,94 +1,22 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { memoryFileStore } from '../src/adapters/memory.ts';
 import { pdfMarker } from '../src/domain/document.ts';
-import { renderProforma } from '../src/pdf/render.ts';
+import {
+  audits,
+  fyOfOctober,
+  header,
+  HOTEL_NIWAS_LINE,
+  hotelNiwasDraft,
+  issuedWithPdf,
+  items,
+  lineEntries,
+  newClient,
+  newDraft,
+  octoberOf,
+  postForm,
+  row,
+} from './fixtures.ts';
 import { testApp } from './helpers.ts';
-
-type App = ReturnType<typeof testApp>;
-type Entries = [string, string][];
-
-/** A clock in October of the given AD year: each test issues in its own fiscal year, so numbers start at 0001. */
-const octoberOf = (year: number) => ({ now: () => new Date(`${year}-10-14T04:00:00.000Z`) });
-const fyOfOctober = (year: number) => `${year + 57}-${String((year + 58) % 100).padStart(2, '0')}`;
-
-let n = 0;
-
-const row = (id: string) =>
-  env.DB.prepare(`SELECT * FROM invoices WHERE id = ?`).bind(id).first<Record<string, string | number | null>>();
-const items = (id: string) =>
-  env.DB.prepare(
-    `SELECT description, taxable, rate_input_paisa, qty_milli, rate_paisa, amount_paisa FROM invoice_items WHERE invoice_id = ? ORDER BY position`,
-  )
-    .bind(id)
-    .all()
-    .then((r) => r.results);
-const audits = (id: string) =>
-  env.DB.prepare(`SELECT action FROM audit_log WHERE entity_type = 'invoice' AND entity_id = ? ORDER BY at, id`)
-    .bind(id)
-    .all<{ action: string }>()
-    .then((r) => r.results.map((a) => a.action));
-
-const postForm = (t: App, path: string, entries: Entries, headers: Record<string, string> = {}) =>
-  t.request(path, { method: 'POST', body: new URLSearchParams(entries), headers });
-
-async function newClient(t: App, name = `Hotel Niwas ${++n}`) {
-  const res = await t.post('/clients', { name, address: 'Barahipath, Pokhara-06' });
-  return res.headers.get('location')?.split('/').pop() ?? '';
-}
-
-async function newDraft(t: App, clientId?: string) {
-  const res = await t.post('/invoices', { client_id: clientId ?? (await newClient(t)) });
-  expect(res.status).toBe(303);
-  return res.headers.get('location')?.split('/').pop() ?? '';
-}
-
-function header(clientId: string, fields: Record<string, string> = {}): Entries {
-  return Object.entries({
-    client_id: clientId,
-    project_id: '',
-    vat_mode: 'inclusive',
-    vat_percent: '13',
-    discount: '0',
-    due_date: '',
-    note_text: 'This is a proforma invoice only. Tax invoice will be provided later once the transaction is successful.',
-    internal_notes: '',
-    ...fields,
-  });
-}
-
-function lineEntries(
-  ...lines: { description: string; rate: string; qty?: string; taxable?: boolean; from?: string; to?: string; ref?: string }[]
-): Entries {
-  return lines.flatMap(
-    (l) =>
-      [
-        ['line_description', l.description],
-        ['line_period_from', l.from ?? ''],
-        ['line_period_to', l.to ?? ''],
-        ['line_reference', l.ref ?? ''],
-        ['line_taxable', l.taxable === false ? '0' : '1'],
-        ['line_rate', l.rate],
-        ['line_qty', l.qty ?? '1'],
-      ] as Entries,
-  );
-}
-
-const HOTEL_NIWAS_LINE = {
-  description: 'DevOps, Domain Hosting, Business Emails and Web Maintenance Costs',
-  rate: '17,000.00',
-  from: '2025-09-21',
-  to: '2026-09-20',
-  ref: 'www.hotelniwas.com',
-};
-
-async function hotelNiwasDraft(t: App) {
-  const clientId = await newClient(t);
-  const id = await newDraft(t, clientId);
-  const res = await postForm(t, `/invoices/${id}`, [...header(clientId), ...lineEntries(HOTEL_NIWAS_LINE)]);
-  expect(res.status).toBe(303);
-  return { id, clientId };
-}
 
 describe('drafts', () => {
   it('creates a draft with the defaults from Settings', async () => {
@@ -322,22 +250,6 @@ describe('cancel and duplicate', () => {
 });
 
 describe('PDF', () => {
-  async function issuedWithPdf(year: number) {
-    const store = memoryFileStore();
-    const t = testApp({ clock: octoberOf(year), files: store });
-    const { id } = await hotelNiwasDraft(t);
-    await t.post(`/invoices/${id}/issue`, {});
-    const doc = await (await t.request(`/invoices/${id}/document.json`)).json();
-    const pdf = await renderProforma(doc as Parameters<typeof renderProforma>[0], { fontMode: 'standard' });
-    const put = (bytes: Uint8Array) =>
-      t.request(`/invoices/${id}/pdf`, {
-        method: 'PUT',
-        body: bytes,
-        headers: { 'content-type': 'application/pdf', 'content-length': String(bytes.length) },
-      });
-    return { t, id, store, pdf, put };
-  }
-
   it('stores the browser-rendered PDF once, under invoices/{FY}/{number}.pdf, and serves it', async () => {
     const { t, id, store, pdf, put } = await issuedWithPdf(2033);
     const res = await put(pdf);

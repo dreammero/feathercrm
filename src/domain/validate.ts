@@ -54,6 +54,23 @@ export class FormReader {
     return v;
   }
 
+  /** A list of addresses separated by commas, semicolons or new lines: lower-cased, duplicates removed, at most `max`. */
+  emails(name: string, label: string, opts: { required?: boolean; max?: number } = {}): string[] {
+    const list = [
+      ...new Set(
+        (this.values[name] ?? '')
+          .split(/[,;\n]/)
+          .map((a) => a.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
+    const bad = list.find((a) => !EMAIL.test(a) || a.length > 200);
+    if (!list.length && opts.required) this.fail(name, `${label} is required.`);
+    else if (bad) this.fail(name, `${label}: "${bad}" is not a valid email address.`);
+    else if (list.length > (opts.max ?? 10)) this.fail(name, `${label}: at most ${opts.max ?? 10} addresses.`);
+    return list;
+  }
+
   /** Nepali PAN/VAT number: optional, 9 digits. */
   pan(name: string, label: string): string | null {
     const v = (this.values[name] ?? '').replace(/\s+/g, '');

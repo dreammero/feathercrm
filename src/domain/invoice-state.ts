@@ -24,3 +24,7 @@ export const STATUS_LABELS: Record<InvoiceStatus, string> = {
   converted: 'Converted',
   cancelled: 'Cancelled',
 };
+
+/** Emailing is allowed once issued; re-sending from sent, paid or converted adds a send without changing the status. */
+export const canSend = (status: InvoiceStatus) =>
+  status === 'issued' || status === 'sent' || status === 'paid' || status === 'converted';
