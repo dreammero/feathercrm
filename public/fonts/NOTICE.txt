@@ -1,0 +1,8 @@
+Arimo (Latin subset, from Fontsource: https://fontsource.org/fonts/arimo)
+Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+Full license text: https://openfontlicense.org/open-font-license-official-text/
+
+Used to render proforma PDFs in the browser (src/pdf/render.ts). Arimo is metrically compatible with Arial,
+the font of the sample proforma.

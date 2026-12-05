@@ -41,6 +41,7 @@ export function Layout(props: { title: string; path: string; user?: string; chil
         <link rel="stylesheet" href="/vendor/pico.min.css" />
         <link rel="stylesheet" href="/app.css" />
         <script src="/vendor/htmx.min.js" defer></script>
+        <script src="/app.js" defer></script>
       </head>
       <body>
         <header class="container">

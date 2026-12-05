@@ -109,3 +109,42 @@ button.link-button {
 .upload button {
   width: auto;
 }
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+table.totals {
+  max-width: 28rem;
+}
+table.totals td {
+  text-align: right;
+}
+.status {
+  font-size: 0.75em;
+  font-weight: 600;
+  padding: 0.1em 0.6em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  vertical-align: middle;
+}
+.status-draft {
+  color: var(--pico-muted-color);
+}
+.status-issued,
+.status-sent {
+  color: var(--pico-primary);
+}
+.status-paid,
+.status-converted {
+  color: var(--pico-ins-color);
+}
+.status-cancelled {
+  color: var(--pico-del-color);
+}
+.proforma h2 {
+  color: #7f7f7f;
+  text-align: right;
+}
+.line {
+  margin-bottom: 1rem;
+}

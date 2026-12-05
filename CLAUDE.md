@@ -35,4 +35,3 @@ Every document is a **PROFORMA INVOICE** and carries the proforma note. The word
 - `pnpm dev`: local dev; `.dev.vars` with `ENVIRONMENT=development` turns on the fake Access identity.
 - Tests run inside workerd via `@cloudflare/vitest-plugin` (the renamed `vitest-pool-workers`); migrations from `drizzle/` are applied in `test/setup.ts`.
 - After changing `wrangler.jsonc` bindings or vars, run `pnpm cf-typegen` and commit `worker-configuration.d.ts`.
-- `spikes/` is a throwaway Phase 1 experiment with its own `package.json`. It is deleted after M4.
