@@ -1,0 +1,342 @@
+import { eq } from 'drizzle-orm';
+import { Hono, type Context } from 'hono';
+import { auditEntry } from '../audit.ts';
+import { activeClients, getClient } from '../db/repo/clients.ts';
+import { filesOf, getProject, listProjects, type Project, type ProjectWithClient } from '../db/repo/projects.ts';
+import { PROJECT_STATUSES, projects } from '../db/schema.ts';
+import { ulid } from '../domain/ids.ts';
+import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
+import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
+import { fragment, isHtmx, render } from '../views/layout.tsx';
+import type { AppEnv } from './env.ts';
+import { FilesSection } from './files.tsx';
+
+type Ctx = Context<AppEnv>;
+type Status = (typeof PROJECT_STATUSES)[number];
+
+export const STATUS_LABELS: Record<Status, string> = { lead: 'Lead', active: 'Active', paused: 'Paused', done: 'Done' };
+const STATUS_OPTIONS = PROJECT_STATUSES.map((s) => [s, STATUS_LABELS[s]] as const);
+const isStatus = (v: string | undefined): v is Status => PROJECT_STATUSES.some((s) => s === v);
+
+// ---------- form parsing ----------
+
+function projectToForm(p: Project): FormValues {
+  return {
+    client_id: p.clientId,
+    name: p.name,
+    status: p.status,
+    start_date: p.startDate ?? '',
+    end_date: p.endDate ?? '',
+    notes: p.notes ?? '',
+  };
+}
+
+/** `currentClientId` is the project's client when editing: it may stay even if archived since. */
+async function parseProject(c: Ctx, values: FormValues, currentClientId?: string) {
+  const f = new FormReader(values);
+  const data = {
+    clientId: f.text('client_id', 'Client'),
+    name: f.text('name', 'Name'),
+    status: f.oneOf('status', 'Status', PROJECT_STATUSES),
+    startDate: f.date('start_date', 'Start date'),
+    endDate: f.date('end_date', 'End date'),
+    notes: f.optional('notes', 'Notes', { max: 2000 }),
+  };
+  if (data.startDate && data.endDate && data.endDate < data.startDate)
+    f.check('end_date', 'End date must be on or after the start date.');
+  if (data.clientId) {
+    const client = await getClient(c.get('deps').db, data.clientId);
+    if (!client) f.check('client_id', 'Client: choose a client from the list.');
+    else if (client.archivedAt && client.id !== currentClientId)
+      f.check('client_id', 'Client is archived: unarchive it first to add work for it.');
+  }
+  return { data: f.ok ? data : null, form: { values, errors: f.errors } satisfies FormState };
+}
+
+// ---------- views ----------
+
+export function ProjectRows(p: { rows: ProjectWithClient[]; showClient?: boolean; id?: string }) {
+  const cols = p.showClient === false ? 4 : 5;
+  return (
+    <tbody id={p.id}>
+      {p.rows.length ? (
+        p.rows.map((r) => (
+          <tr>
+            <td>
+              <a href={`/projects/${r.id}`}>{r.name}</a>
+            </td>
+            {p.showClient !== false && <td>{r.clientName}</td>}
+            <td>{STATUS_LABELS[r.status]}</td>
+            <td>{r.startDate ?? ''}</td>
+            <td>{r.endDate ?? ''}</td>
+          </tr>
+        ))
+      ) : (
+        <tr>
+          <td colspan={cols}>No projects found.</td>
+        </tr>
+      )}
+    </tbody>
+  );
+}
+
+export function ProjectTable(p: { rows: ProjectWithClient[]; showClient?: boolean; bodyId?: string }) {
+  return (
+    <div class="overflow-auto">
+      <table class="striped">
+        <thead>
+          <tr>
+            <th>Project</th>
+            {p.showClient !== false && <th>Client</th>}
+            <th>Status</th>
+            <th>Start</th>
+            <th>End</th>
+          </tr>
+        </thead>
+        <ProjectRows rows={p.rows} showClient={p.showClient} id={p.bodyId} />
+      </table>
+    </div>
+  );
+}
+
+function ProjectList(p: {
+  rows: ProjectWithClient[];
+  clients: { id: string; name: string }[];
+  clientId: string;
+  status: string;
+}) {
+  const filters = emptyForm({ client: p.clientId, status: p.status });
+  const newHref = p.clientId ? `/projects/new?client=${p.clientId}` : '/projects/new';
+  return (
+    <>
+      <hgroup class="page-head">
+        <h1>Projects</h1>
+        <a href={newHref} role="button">
+          New project
+        </a>
+      </hgroup>
+      <form
+        method="get"
+        action="/projects"
+        class="grid filters"
+        hx-get="/projects"
+        hx-trigger="change"
+        hx-target="#project-rows"
+        hx-swap="outerHTML"
+      >
+        <Select
+          form={filters}
+          name="client"
+          label="Client"
+          placeholder="All clients"
+          options={p.clients.map((c) => [c.id, c.name])}
+        />
+        <Select form={filters} name="status" label="Status" placeholder="Any status" options={STATUS_OPTIONS} />
+        <noscript>
+          <button type="submit">Filter</button>
+        </noscript>
+      </form>
+      <ProjectTable rows={p.rows} bodyId="project-rows" />
+    </>
+  );
+}
+
+function ProjectForm(p: {
+  form: FormState;
+  clients: { id: string; name: string }[];
+  action: string;
+  submit: string;
+  cancel: string;
+}) {
+  const form = p.form;
+  return (
+    <form method="post" action={p.action}>
+      <ErrorSummary form={form} />
+      <div class="grid">
+        <Select
+          form={form}
+          name="client_id"
+          label="Client"
+          required
+          placeholder="Choose a client"
+          options={p.clients.map((c) => [c.id, c.name])}
+        />
+        <Select form={form} name="status" label="Status" required options={STATUS_OPTIONS} />
+      </div>
+      <Field form={form} name="name" label="Name" required />
+      <div class="grid">
+        <Field form={form} name="start_date" label="Start date" type="date" />
+        <Field form={form} name="end_date" label="End date" type="date" />
+      </div>
+      <TextArea form={form} name="notes" label="Notes (internal)" rows={3} />
+      <div class="actions">
+        <button type="submit">{p.submit}</button>
+        <a href={p.cancel} class="secondary">
+          Cancel
+        </a>
+      </div>
+    </form>
+  );
+}
+
+/** Active clients, plus the project's current client when it has been archived since. */
+async function clientOptions(c: Ctx, current?: { id: string; name: string }) {
+  const rows = await activeClients(c.get('deps').db);
+  if (current && !rows.some((r) => r.id === current.id)) rows.push({ id: current.id, name: `${current.name} (archived)` });
+  return rows;
+}
+
+async function formPage(
+  c: Ctx,
+  opts: { title: string; form: FormState; action: string; submit: string; cancel: string; project?: ProjectWithClient },
+  status: 200 | 422 = 200,
+) {
+  const current = opts.project && { id: opts.project.clientId, name: opts.project.clientName };
+  const clients = await clientOptions(c, current);
+  return render(
+    c,
+    opts.title,
+    <>
+      <h1>{opts.title}</h1>
+      <ProjectForm form={opts.form} clients={clients} action={opts.action} submit={opts.submit} cancel={opts.cancel} />
+    </>,
+    status,
+  );
+}
+
+// ---------- handlers ----------
+
+export const projectRoutes = new Hono<AppEnv>()
+  .get('/projects', async (c) => {
+    const db = c.get('deps').db;
+    const clientId = c.req.query('client') ?? '';
+    const status = c.req.query('status');
+    const rows = await listProjects(db, { clientId: clientId || undefined, status: isStatus(status) ? status : undefined });
+    if (isHtmx(c)) return fragment(c, <ProjectRows rows={rows} id="project-rows" />);
+    const clients = await clientOptions(c);
+    return render(
+      c,
+      'Projects',
+      <ProjectList rows={rows} clients={clients} clientId={clientId} status={isStatus(status) ? status : ''} />,
+    );
+  })
+  .get('/projects/new', (c) =>
+    formPage(c, {
+      title: 'New project',
+      form: emptyForm({ client_id: c.req.query('client') ?? '', status: 'lead' }),
+      action: '/projects',
+      submit: 'Create project',
+      cancel: '/projects',
+    }),
+  )
+  .post('/projects', async (c) => {
+    const deps = c.get('deps');
+    const { data, form } = await parseProject(c, formValues(await c.req.parseBody()));
+    if (!data)
+      return formPage(c, { title: 'New project', form, action: '/projects', submit: 'Create project', cancel: '/projects' }, 422);
+    const id = ulid();
+    const now = deps.clock.now().toISOString();
+    await deps.db.batch([
+      deps.db.insert(projects).values({ id, ...data, createdAt: now, updatedAt: now }),
+      auditEntry(deps, c.get('user').email, 'project', id, 'create', {
+        client_id: data.clientId,
+        name: data.name,
+        status: data.status,
+      }),
+    ]);
+    return c.redirect(`/projects/${id}`, 303);
+  })
+  .get('/projects/:id', async (c) => {
+    const db = c.get('deps').db;
+    const p = await getProject(db, c.req.param('id'));
+    if (!p) return c.notFound();
+    const files = await filesOf(db, p.id);
+    return render(
+      c,
+      p.name,
+      <>
+        <nav aria-label="breadcrumb">
+          <ul>
+            <li>
+              <a href="/projects">Projects</a>
+            </li>
+            <li>{p.name}</li>
+          </ul>
+        </nav>
+        <hgroup class="page-head">
+          <h1>{p.name}</h1>
+          <div class="actions">
+            <a href={`/projects/${p.id}/edit`} role="button" class="secondary">
+              Edit
+            </a>
+          </div>
+        </hgroup>
+        <dl class="facts">
+          <dt>Client</dt>
+          <dd>
+            <a href={`/clients/${p.clientId}`}>{p.clientName}</a>
+            {p.clientArchived && ' (archived)'}
+          </dd>
+          <dt>Status</dt>
+          <dd>{STATUS_LABELS[p.status]}</dd>
+          <dt>Start date</dt>
+          <dd>{p.startDate ?? '—'}</dd>
+          <dt>End date</dt>
+          <dd>{p.endDate ?? '—'}</dd>
+          {p.notes && (
+            <>
+              <dt>Notes</dt>
+              <dd class="pre">{p.notes}</dd>
+            </>
+          )}
+        </dl>
+        <FilesSection projectId={p.id} rows={files} />
+        <p>
+          <a href={`/audit?entity=project&id=${p.id}`}>History</a>
+        </p>
+        <script src="/upload.js" defer></script>
+      </>,
+    );
+  })
+  .get('/projects/:id/edit', async (c) => {
+    const p = await getProject(c.get('deps').db, c.req.param('id'));
+    if (!p) return c.notFound();
+    return formPage(c, {
+      title: 'Edit project',
+      form: emptyForm(projectToForm(p)),
+      action: `/projects/${p.id}`,
+      submit: 'Save project',
+      cancel: `/projects/${p.id}`,
+      project: p,
+    });
+  })
+  .post('/projects/:id', async (c) => {
+    const deps = c.get('deps');
+    const p = await getProject(deps.db, c.req.param('id'));
+    if (!p) return c.notFound();
+    const { data, form } = await parseProject(c, formValues(await c.req.parseBody()), p.clientId);
+    if (!data)
+      return formPage(
+        c,
+        {
+          title: 'Edit project',
+          form,
+          action: `/projects/${p.id}`,
+          submit: 'Save project',
+          cancel: `/projects/${p.id}`,
+          project: p,
+        },
+        422,
+      );
+    const changes = changedFields(projectToForm(p), projectToForm({ ...p, ...data }));
+    if (Object.keys(changes).length) {
+      await deps.db.batch([
+        deps.db
+          .update(projects)
+          .set({ ...data, updatedAt: deps.clock.now().toISOString() })
+          .where(eq(projects.id, p.id)),
+        auditEntry(deps, c.get('user').email, 'project', p.id, 'update', changes),
+      ]);
+    }
+    return c.redirect(`/projects/${p.id}`, 303);
+  });

@@ -8,3 +8,4 @@ spikes/out/
 .DS_Store
 public/vendor/
 public/pdf.js
+public/upload.js

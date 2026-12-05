@@ -91,6 +91,23 @@ export class FormReader {
     return v;
   }
 
+  /** Optional calendar date in ISO form (YYYY-MM-DD, as sent by <input type="date">). */
+  date(name: string, label: string): string | null {
+    const v = this.values[name] ?? '';
+    if (!v) return null;
+    const d = new Date(`${v}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v)
+      this.fail(name, `${label}: enter a valid date.`);
+    return v;
+  }
+
+  oneOf<T extends string>(name: string, label: string, options: readonly T[]): T {
+    const v = this.values[name] ?? '';
+    const found = options.find((o) => o === v);
+    if (!found) this.fail(name, `${label}: choose one of the options.`);
+    return found ?? options[0] ?? (v as T);
+  }
+
   check(name: string, error: string | null) {
     if (error) this.fail(name, error);
   }

@@ -1,5 +1,6 @@
-// Copies vendored browser assets into public/vendor. M4 adds the esbuild bundle of src/pdf/client.ts → public/pdf.js.
+// Copies vendored browser assets into public/vendor and bundles src/client/*.ts into public/ (M4 adds pdf.js).
 import { copyFileSync, mkdirSync } from 'node:fs';
+import { build } from 'esbuild';
 
 const root = new URL('..', import.meta.url).pathname;
 const vendor = `${root}public/vendor/`;
@@ -10,4 +11,13 @@ for (const [from, to] of [
 ]) {
   copyFileSync(`${root}${from}`, `${vendor}${to}`);
 }
-console.log('public/vendor ready');
+await build({
+  entryPoints: { upload: `${root}src/client/upload.ts` },
+  outdir: `${root}public`,
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  target: 'es2022',
+  logLevel: 'warning',
+});
+console.log('public/vendor and client bundles ready');

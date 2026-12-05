@@ -4,13 +4,14 @@ import type { Child } from 'hono/jsx';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AppEnv } from '../routes/env.ts';
 
-// Swap 422 responses too: they carry the form re-rendered with validation messages.
+// Swap 422 (form re-rendered with validation messages) and 502 (section with a storage-outage notice).
 const HTMX_CONFIG = JSON.stringify({
   includeIndicatorStyles: false,
   responseHandling: [
     { code: '204', swap: false },
     { code: '[23]..', swap: true },
     { code: '422', swap: true },
+    { code: '502', swap: true, error: true },
     { code: '[45]..', swap: false, error: true },
   ],
 });
