@@ -8,3 +8,6 @@ dist/
 public/vendor/
 public/pdf.js
 public/app.js
+# Agent skills are installed from skills-lock.json (like node_modules from the package lock)
+.agents/
+.claude/skills/
