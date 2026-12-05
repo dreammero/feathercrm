@@ -15,6 +15,13 @@
       "when": 1796468661235,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796469876848,
+      "tag": "0002_rename_object_key",
+      "breakpoints": true
     }
   ]
 }

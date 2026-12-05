@@ -15,11 +15,11 @@ export interface StoredFile {
 }
 
 export interface FileStore {
-  /** Returns false when `noOverwrite` is set and the key already exists. */
+  /** Returns false when `noOverwrite` is set and the key already exists. `length` is required for streams. */
   put(
     key: string,
     body: ReadableStream<Uint8Array> | ArrayBuffer | Uint8Array,
-    opts: { contentType: string; noOverwrite?: boolean },
+    opts: { contentType: string; noOverwrite?: boolean; length?: number },
   ): Promise<boolean>;
   get(key: string): Promise<StoredFile | null>;
   delete(key: string): Promise<void>;

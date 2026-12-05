@@ -1,0 +1,16 @@
+# Local object storage for `pnpm dev`: docker compose -f docker-compose.dev.yml up -d
+services:
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ['/garage', 'server', '--single-node', '--default-bucket']
+    environment:
+      GARAGE_DEFAULT_BUCKET: feather-crm
+      GARAGE_DEFAULT_ACCESS_KEY: GK0123456789abcdef01234567
+      GARAGE_DEFAULT_SECRET_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    ports:
+      - '127.0.0.1:3900:3900'
+    volumes:
+      - ./dev/garage.toml:/etc/garage.toml:ro
+      - garage-data:/var/lib/garage
+volumes:
+  garage-data:
