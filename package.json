@@ -1,0 +1,41 @@
+{
+  "name": "feather-crm",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.9.0",
+  "scripts": {
+    "dev": "pnpm build:client && wrangler dev",
+    "build:client": "node scripts/build-client.ts",
+    "deploy": "pnpm build:client && wrangler deploy",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply feather-crm --local",
+    "db:migrate:remote": "wrangler d1 migrations apply feather-crm --remote",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "cf-typegen": "wrangler types --strict-vars=false --env-file /dev/null"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "jose": "^6.3.0",
+    "nepali-date-converter": "3.4.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@eslint/js": "^10.0.1",
+    "@picocss/pico": "^2.1.1",
+    "@types/node": "^26",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "htmx.org": "^2.0.11",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "~5.1.2",
+    "wrangler": "^4.171.0"
+  }
+}

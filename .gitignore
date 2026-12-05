@@ -6,3 +6,5 @@ dist/
 spikes/out/
 *.sql.age
 .DS_Store
+public/vendor/
+public/pdf.js
