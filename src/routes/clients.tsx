@@ -287,6 +287,11 @@ function ClientDetail(p: { client: Client; contacts: ContactsProps; projects: Pr
       <hgroup class="page-head">
         <h1>{c.name}</h1>
         <div class="actions">
+          {!c.archivedAt && (
+            <a href={`/invoices/new?client=${c.id}`} role="button">
+              New proforma
+            </a>
+          )}
           <a href={`/clients/${c.id}/edit`} role="button" class="secondary">
             Edit
           </a>

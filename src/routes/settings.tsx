@@ -2,12 +2,12 @@ import { desc, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { auditEntry } from '../audit.ts';
+import { loadSettings } from '../db/repo/settings.ts';
 import { invoiceCounters, settings } from '../db/schema.ts';
 import { todayNpt } from '../domain/clock.ts';
 import { fyOf, isFyLabel } from '../domain/fy.ts';
 import { parseNumberFormat } from '../domain/numbering.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
-import type { AppDeps } from '../ports/index.ts';
 import { Checkbox, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
 import { Notice, render } from '../views/layout.tsx';
 import type { AppEnv } from './env.ts';
@@ -83,12 +83,6 @@ function parse(values: FormValues): { patch: SettingsPatch | null; form: FormSta
     indianGrouping: f.bool('indian_grouping'),
   };
   return { patch: f.ok ? patch : null, form: { values, errors: f.errors } };
-}
-
-export async function loadSettings(deps: AppDeps) {
-  const row = await deps.db.query.settings.findFirst({ where: eq(settings.id, 1) });
-  if (!row) throw new Error('settings row missing: run the migrations');
-  return row;
 }
 
 interface PageProps {

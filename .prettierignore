@@ -3,6 +3,8 @@ pnpm-lock.yaml
 worker-configuration.d.ts
 drizzle/meta
 public/vendor
-spikes
 docs
 .wrangler
+.agents
+.claude
+skills-lock.json

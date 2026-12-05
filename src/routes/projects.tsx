@@ -266,6 +266,11 @@ export const projectRoutes = new Hono<AppEnv>()
         <hgroup class="page-head">
           <h1>{p.name}</h1>
           <div class="actions">
+            {!p.clientArchived && (
+              <a href={`/invoices/new?client=${p.clientId}&project=${p.id}`} role="button">
+                New proforma
+              </a>
+            )}
             <a href={`/projects/${p.id}/edit`} role="button" class="secondary">
               Edit
             </a>
@@ -294,7 +299,6 @@ export const projectRoutes = new Hono<AppEnv>()
         <p>
           <a href={`/audit?entity=project&id=${p.id}`}>History</a>
         </p>
-        <script src="/upload.js" defer></script>
       </>,
     );
   })

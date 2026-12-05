@@ -7,6 +7,8 @@ import { clientRoutes } from './routes/clients.tsx';
 import { fileRoutes } from './routes/files.tsx';
 import type { AppEnv } from './routes/env.ts';
 import { homeRoutes } from './routes/home.tsx';
+import { invoicePdfRoutes } from './routes/invoice-pdf.ts';
+import { invoiceRoutes } from './routes/invoices.tsx';
 import { projectRoutes } from './routes/projects.tsx';
 import { settingsRoutes } from './routes/settings.tsx';
 import { render } from './views/layout.tsx';
@@ -56,6 +58,8 @@ export function buildApp(deps: AppDeps) {
   app.route('/', clientRoutes);
   app.route('/', projectRoutes);
   app.route('/', fileRoutes);
+  app.route('/', invoicePdfRoutes);
+  app.route('/', invoiceRoutes);
   app.route('/', auditRoutes);
 
   app.notFound((c) =>

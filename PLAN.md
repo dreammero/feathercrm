@@ -139,6 +139,16 @@ interface AppDeps {
 3. Start the Node entry with `.env`.
 4. Point the DNS / Tunnel to it.
 
+### SaaS option (not planned; recorded 2026-12-05)
+
+If Feather CRM is ever offered to other companies:
+
+- **Host on the Coolify VPS** (the M8 Node entry), with Cloudflare in front for DNS and proxying only. Workers Free is fine for one company; a SaaS would need Workers Paid (a payment method on Cloudflare, which we avoid) and D1 bindings are fixed at deploy time.
+- **One SQLite file per customer** (libSQL). The schema, triggers, numbering and immutability rules stay unchanged; no `tenant_id` columns. Migrations then run per file, and cross-customer reports need a separate step.
+- **New work, on any host:** customer sign-up and login (Cloudflare Access is staff login only), invitations, per-customer settings, logo and sender domain, subscription billing, data export, terms and privacy policy.
+- **Confirm with our tax advisor:** whether selling invoicing software in Nepal needs IRD approval when it only issues proformas.
+- Until then the MVP stays single-company; nothing in M1–M7 is built for tenants.
+
 ## 6. Data model
 
 Conventions:
@@ -309,12 +319,18 @@ INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHER
 
 1. The issue response (HTMX) loads `/invoices/:id/document.json`: the frozen `DocumentSnapshot` (seller + client snapshots, items, totals, words, formatted strings).
 2. `public/pdf.js` renders it with pdf-lib + Arimo (creation date = `issued_at`, so re-rendering gives the same bytes) and uploads it with `PUT /invoices/:id/pdf` (raw body, no multipart, cheap on CPU).
-3. The server checks: status ≠ draft, body ≤ 2 MB, starts with `%PDF-`, contains the invoice number string, and computes SHA-256 (WebCrypto).
+3. The server checks: status ≠ draft, body ≤ 2 MB, starts with `%PDF-`, carries `/FeatherNumber (<number>)` in its info dictionary (a plain string the renderer writes, since subset-font text is not searchable), and computes SHA-256 (WebCrypto).
 4. **The database is the lock, not the storage.** Garage 2.6 ignores `If-None-Match` on PUT (it overwrites; verified with `pnpm s3:smoke`), so the route first claims the PDF with `UPDATE invoices SET pdf_key = 'invoices/{FY}/{number}.pdf', pdf_sha256 = :hash WHERE id = :id AND pdf_key IS NULL` (atomic in D1; the trigger makes both fields write-once). Only the request that changed one row writes the object.
 5. If the claim succeeded but the object write failed, or the claim was already taken and the object is missing, "Generate PDF" retries: the server re-renders nothing, it accepts an upload only if its SHA-256 equals the claimed `pdf_sha256` (rendering is deterministic). Sending is disabled until the object exists.
 6. Draft preview uses the same renderer with a "DRAFT – NOT ISSUED" watermark and no number; nothing is uploaded.
 
 **Known limitation (README):** the server trusts the browser-rendered PDF beyond the checks above. On Workers Paid or self-hosted, the server can render it instead (same `render.ts`); that is a configuration switch, not a redesign.
+
+**Also for the README (known limitations):**
+
+- The embedded Arimo fonts are a Latin subset: names or descriptions in Devanagari cannot be printed in the PDF.
+- The logo is not part of the frozen snapshot. If it changes after issue, a "Generate PDF" retry renders different bytes and is refused; the HTML view and the stored PDF are unaffected.
+- `public/pdf.js` (pdf-lib + fontkit) is about 1.4 MB minified; it loads only on proforma pages and is cached.
 
 ## 10. Recurring proformas
 
@@ -450,7 +466,7 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
 
 **Phase 3 handover:** README from zero (Cloudflare account, Access app, D1 creation, Garage on Coolify (bucket, key, HTTPS), secrets, Brevo domain DNS SPF/DKIM/DMARC, deploy, restore), known limitations, and what a future IRD-certified tax-invoice module needs (separate `tax_invoices` table and numbering, IRD bill format, CBMS real-time sync with retry queue, sales register, approval by the tax office). Items to "confirm with our tax advisor" are listed there.
 
-**Size target:** ≈ 3,000–3,500 lines of application code (excluding tests and generated migrations), above the 2,500 target because of the browser PDF path and portability ports. The actual count is reported at each milestone.
+**Size target:** the brief asks for about 2,500 lines of application code (excluding tests and generated migrations). Actual: 1,406 after M1, about 3,000 after M3, 5,251 after M4 (the proforma editor, issue, browser PDF and upload checks). Projected about 6,200 after M7. The count is reported at each milestone.
 
 ## 16. Still needed from you
 

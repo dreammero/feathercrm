@@ -1,0 +1,84 @@
+import { and, asc, desc, eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
+import type { ClientSnapshot, DocumentItem, SellerSnapshot } from '../../domain/document.ts';
+import type { Db } from '../../ports/index.ts';
+import { clients, invoiceItems, invoices, projects, type InvoiceStatus, type settings } from '../schema.ts';
+
+export type Invoice = typeof invoices.$inferSelect;
+export type InvoiceItem = typeof invoiceItems.$inferSelect;
+export type InvoiceWithNames = Invoice & { clientName: string; clientArchived: boolean; projectName: string | null };
+
+const withNames = {
+  ...getTableColumns(invoices),
+  clientName: clients.name,
+  clientArchived: sql<boolean>`${clients.archivedAt} IS NOT NULL`.mapWith(Boolean),
+  projectName: projects.name,
+};
+
+export function listInvoices(db: Db, opts: { clientId?: string; status?: InvoiceStatus } = {}) {
+  const filters: SQL[] = [];
+  if (opts.clientId) filters.push(eq(invoices.clientId, opts.clientId));
+  if (opts.status) filters.push(eq(invoices.status, opts.status));
+  return db
+    .select(withNames)
+    .from(invoices)
+    .innerJoin(clients, eq(clients.id, invoices.clientId))
+    .leftJoin(projects, eq(projects.id, invoices.projectId))
+    .where(and(...filters))
+    .orderBy(desc(sql`coalesce(${invoices.invoiceDate}, substr(${invoices.createdAt}, 1, 10))`), desc(invoices.id))
+    .limit(500);
+}
+
+export async function getInvoice(db: Db, id: string): Promise<InvoiceWithNames | undefined> {
+  const [row] = await db
+    .select(withNames)
+    .from(invoices)
+    .innerJoin(clients, eq(clients.id, invoices.clientId))
+    .leftJoin(projects, eq(projects.id, invoices.projectId))
+    .where(eq(invoices.id, id));
+  return row;
+}
+
+export function itemsOf(db: Db, invoiceId: string) {
+  return db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, invoiceId)).orderBy(asc(invoiceItems.position));
+}
+
+export const toDocumentItem = (i: InvoiceItem): DocumentItem => ({
+  description: i.description,
+  periodFrom: i.periodFrom,
+  periodTo: i.periodTo,
+  reference: i.reference,
+  taxable: i.taxable,
+  rateInputPaisa: i.rateInputPaisa,
+  qtyMilli: i.qtyMilli,
+});
+
+export function projectsOfClient(db: Db, clientId: string) {
+  return db
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(eq(projects.clientId, clientId))
+    .orderBy(sql`${projects.name} COLLATE NOCASE`);
+}
+
+export function sellerSnapshot(s: typeof settings.$inferSelect): SellerSnapshot {
+  return {
+    name: s.companyName,
+    registrationNo: s.registrationNo,
+    panVat: s.panVat,
+    addressLine: s.addressLine,
+    email: s.email,
+    phone: s.phone,
+    website: s.website,
+    bankName: s.bankName,
+    bankBranch: s.bankBranch,
+    bankAccountHolder: s.bankAccountHolder,
+    bankAccountNumber: s.bankAccountNumber,
+    brandColor: s.brandColor,
+    indianGrouping: s.indianGrouping,
+    showBsDate: s.showBsDate,
+  };
+}
+
+export function clientSnapshot(c: typeof clients.$inferSelect): ClientSnapshot {
+  return { name: c.name, address: c.address, panVat: c.panVat };
+}

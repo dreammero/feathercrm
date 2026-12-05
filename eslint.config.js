@@ -12,7 +12,7 @@ const BUSINESS_CODE = [
 ];
 
 export default tseslint.config(
-  { ignores: ['node_modules', 'public', 'spikes', 'drizzle', '.wrangler', 'worker-configuration.d.ts'] },
+  { ignores: ['node_modules', 'public', 'drizzle', '.wrangler', '.agents', 'worker-configuration.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
