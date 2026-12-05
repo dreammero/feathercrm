@@ -4,6 +4,14 @@ export type FormValues = Record<string, string>;
 export type FieldErrors = Record<string, string>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PAN = /^\d{9}$/;
+
+/** Fields whose value differs, as { field: [before, after] } for the audit log. */
+export function changedFields(before: FormValues, after: FormValues): Record<string, [string, string]> {
+  const changes: Record<string, [string, string]> = {};
+  for (const [k, v] of Object.entries(after)) if ((before[k] ?? '') !== v) changes[k] = [before[k] ?? '', v];
+  return changes;
+}
 
 export function formValues(body: Record<string, unknown>): FormValues {
   const out: FormValues = {};
@@ -44,6 +52,13 @@ export class FormReader {
     }
     if (!EMAIL.test(v) || v.length > 200) this.fail(name, `${label}: enter a valid email address.`);
     return v;
+  }
+
+  /** Nepali PAN/VAT number: optional, 9 digits. */
+  pan(name: string, label: string): string | null {
+    const v = (this.values[name] ?? '').replace(/\s+/g, '');
+    if (v && !PAN.test(v)) this.fail(name, `${label} must be 9 digits.`);
+    return v || null;
   }
 
   int(name: string, label: string, opts: { min: number; max: number; required?: boolean }): number | null {
