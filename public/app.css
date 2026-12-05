@@ -100,3 +100,12 @@ button.link-button {
 .actions [role='button'] {
   margin-bottom: 0;
 }
+.upload-status {
+  white-space: pre-line;
+}
+.filters {
+  align-items: end;
+}
+.upload button {
+  width: auto;
+}

@@ -4,8 +4,10 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { AppDeps } from './ports/index.ts';
 import { auditRoutes } from './routes/audit.tsx';
 import { clientRoutes } from './routes/clients.tsx';
+import { fileRoutes } from './routes/files.tsx';
 import type { AppEnv } from './routes/env.ts';
 import { homeRoutes } from './routes/home.tsx';
+import { projectRoutes } from './routes/projects.tsx';
 import { settingsRoutes } from './routes/settings.tsx';
 import { render } from './views/layout.tsx';
 
@@ -52,6 +54,8 @@ export function buildApp(deps: AppDeps) {
   app.route('/', homeRoutes);
   app.route('/', settingsRoutes);
   app.route('/', clientRoutes);
+  app.route('/', projectRoutes);
+  app.route('/', fileRoutes);
   app.route('/', auditRoutes);
 
   app.notFound((c) =>

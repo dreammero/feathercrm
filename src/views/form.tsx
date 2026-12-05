@@ -77,6 +77,38 @@ export function TextArea(p: Omit<FieldProps, 'type' | 'step'> & { rows?: number 
   );
 }
 
+export function Select(p: {
+  form: FormState;
+  name: string;
+  label: string;
+  options: readonly (readonly [value: string, label: string])[];
+  placeholder?: string;
+  hint?: string;
+  required?: boolean;
+}) {
+  const current = p.form.values[p.name] ?? '';
+  return (
+    <label>
+      {p.label}
+      {p.required ? ' *' : ''}
+      <select
+        name={p.name}
+        required={p.required}
+        aria-invalid={p.form.errors[p.name] ? 'true' : undefined}
+        aria-describedby={describedBy(p.form, p.name, p.hint)}
+      >
+        {p.placeholder !== undefined && <option value="">{p.placeholder}</option>}
+        {p.options.map(([value, label]) => (
+          <option value={value} selected={value === current}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <Help form={p.form} name={p.name} hint={p.hint} />
+    </label>
+  );
+}
+
 export function Checkbox(p: { form: FormState; name: string; label: string; hint?: string }) {
   return (
     <label>

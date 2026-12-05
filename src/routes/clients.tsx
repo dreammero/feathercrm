@@ -2,12 +2,14 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { auditEntry } from '../audit.ts';
 import { contactsOf, getClient, getContact, listClients, type Client, type Contact } from '../db/repo/clients.ts';
+import { listProjects, type ProjectWithClient } from '../db/repo/projects.ts';
 import { clients, contacts } from '../db/schema.ts';
 import { ulid } from '../domain/ids.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { Checkbox, emptyForm, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
 import type { AppEnv } from './env.ts';
+import { ProjectTable } from './projects.tsx';
 
 type Ctx = Context<AppEnv>;
 
@@ -270,7 +272,7 @@ function ContactsSection(p: ContactsProps) {
   );
 }
 
-function ClientDetail(p: { client: Client; contacts: ContactsProps }) {
+function ClientDetail(p: { client: Client; contacts: ContactsProps; projects: ProjectWithClient[] }) {
   const c = p.client;
   return (
     <>
@@ -317,6 +319,17 @@ function ClientDetail(p: { client: Client; contacts: ContactsProps }) {
         )}
       </dl>
       <ContactsSection {...p.contacts} />
+      <section id="projects">
+        <hgroup class="page-head">
+          <h2>Projects</h2>
+          {!c.archivedAt && (
+            <a href={`/projects/new?client=${c.id}`} role="button" class="secondary outline">
+              New project
+            </a>
+          )}
+        </hgroup>
+        {p.projects.length ? <ProjectTable rows={p.projects} showClient={false} /> : <p>No projects yet.</p>}
+      </section>
       <p>
         <a href={`/audit?entity=client&id=${c.id}`}>History</a>
       </p>
@@ -327,10 +340,12 @@ function ClientDetail(p: { client: Client; contacts: ContactsProps }) {
 // ---------- handlers ----------
 
 async function clientPage(c: Ctx, client: Client, contactsProps: Partial<ContactsProps> = {}, status: 200 | 422 = 200) {
-  const rows = await contactsOf(c.get('deps').db, client.id);
+  const db = c.get('deps').db;
+  const rows = await contactsOf(db, client.id);
   const props: ContactsProps = { clientId: client.id, rows, ...contactsProps };
   if (isHtmx(c)) return fragment(c, <ContactsSection {...props} />, status);
-  return render(c, client.name, <ClientDetail client={client} contacts={props} />, status);
+  const projects = await listProjects(db, { clientId: client.id });
+  return render(c, client.name, <ClientDetail client={client} contacts={props} projects={projects} />, status);
 }
 
 /** After a contact change: the updated section for HTMX, a redirect otherwise. */

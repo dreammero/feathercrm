@@ -89,12 +89,13 @@ feather-crm/
 │  │  └─ repo/*.ts            # small query modules per table group
 │  ├─ domain/                 # pure, no I/O: money.ts, words.ts, fy.ts, numbering.ts,
 │  │                          # invoice-state.ts, recurring.ts, format.ts, validate.ts
-│  ├─ routes/                 # clients.tsx, projects.tsx, files.ts, invoices.tsx,
+│  ├─ routes/                 # clients.tsx, projects.tsx, files.tsx, invoices.tsx,
 │  │                          # schedules.tsx, settings.tsx, audit.tsx, dashboard.tsx
 │  ├─ views/                  # layout.tsx, form helpers, tables
-│  ├─ pdf/
-│  │  ├─ render.ts            # pure renderer: DocumentSnapshot → Uint8Array (browser + tests)
-│  │  └─ client.ts            # browser glue: fetch snapshot, render, PUT upload
+│  ├─ pdf/render.ts           # pure renderer: DocumentSnapshot → Uint8Array (browser + tests)
+│  ├─ client/                 # browser code, own tsconfig (DOM); bundled to public/*.js
+│  │  ├─ upload.ts            # project files: raw PUT per file with progress
+│  │  └─ pdf.ts               # M4: fetch snapshot, render, PUT upload
 │  ├─ jobs/daily.ts           # runDailyJobs(deps, now)
 │  └─ audit.ts                # audit(deps, actor, entity, action, details)
 ├─ public/                    # static assets (vendored htmx, pico; built pdf.js; fonts)
@@ -352,7 +353,7 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
 - **Headers:** CSP `default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - **Uploads:**
   - Limit 25 MB, enforced with `Content-Length` and a counting stream.
-  - Allow-list: pdf, png, jpg, webp, gif, txt, csv, docx, xlsx, pptx, odt, ods, zip. The declared MIME type and the magic bytes must agree.
+  - Allow-list: pdf, png, jpg, webp, gif, txt, csv, docx, xlsx, pptx, odt, ods, zip. The extension decides the type (browsers report MIME types inconsistently, e.g. CSV as `application/vnd.ms-excel` on Windows), and the first bytes must match it.
   - The filename is sanitised. Downloads are always served as attachments.
 - **Storage:** Garage bucket without website or anonymous access; one access key scoped to this bucket only, stored as Worker secrets; S3 API only over HTTPS through Coolify's proxy. Users never get storage URLs: everything goes through the Worker.
 - **VPS dependency:** if the VPS is down, pages and data keep working; uploads, downloads and PDF storage show a clear error and can be retried.
