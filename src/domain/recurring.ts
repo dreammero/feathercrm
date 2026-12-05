@@ -92,3 +92,33 @@ export function scheduledDraft(s: ScheduleForDraft, start: string, defaults: { v
     })),
   };
 }
+
+export interface UpcomingDraft<S> {
+  schedule: S;
+  draftOn: string;
+  periodStart: string;
+  periodEnd: string;
+}
+
+/**
+ * Drafts the daily job will create from today up to `days` ahead, every period of each schedule included;
+ * a draft already due (draft date in the past) is listed first, as it is made at the next run.
+ */
+export function upcomingDrafts<S extends { nextPeriodStart: string; anchorDate: string; leadDays: number; frequency: Frequency }>(
+  schedules: S[],
+  today: string,
+  days: number,
+): UpcomingDraft<S>[] {
+  const until = addDays(today, days);
+  const out: UpcomingDraft<S>[] = [];
+  for (const s of schedules) {
+    let start = s.nextPeriodStart;
+    for (let i = 0; i < 40; i++) {
+      const on = draftDate(start, s.leadDays);
+      if (on > until) break;
+      out.push({ schedule: s, draftOn: on, periodStart: start, periodEnd: periodEnd(s.anchorDate, start, s.frequency) });
+      start = nextPeriodStart(s.anchorDate, start, s.frequency);
+    }
+  }
+  return out.sort((a, b) => a.draftOn.localeCompare(b.draftOn) || a.periodStart.localeCompare(b.periodStart));
+}

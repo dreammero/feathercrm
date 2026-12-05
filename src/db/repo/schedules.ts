@@ -33,6 +33,15 @@ export async function getSchedule(db: Db, id: string): Promise<ScheduleWithClien
   return row;
 }
 
+/** Schedules that will create drafts: active, of active clients. */
+export function activeSchedules(db: Db) {
+  return db
+    .select(withClient)
+    .from(recurringSchedules)
+    .innerJoin(clients, eq(clients.id, recurringSchedules.clientId))
+    .where(and(eq(recurringSchedules.active, true), isNull(clients.archivedAt)));
+}
+
 /** Active schedules of active clients whose next draft date (period start − lead days) is today or earlier. */
 export function dueSchedules(db: Db, today: string, limit: number) {
   return db

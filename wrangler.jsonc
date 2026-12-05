@@ -5,6 +5,10 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
+  // Served only on the custom domain; an Access application must protect it before the first deploy.
+  "routes": [{ "pattern": "crm.merodream.com", "custom_domain": true }],
+  // wrangler dev would otherwise rewrite request URLs to the route's host, and the dev identity is localhost-only.
+  "dev": { "host": "localhost:8787" },
   "observability": { "enabled": true },
   "upload_source_maps": true,
   "assets": { "directory": "./public" },
