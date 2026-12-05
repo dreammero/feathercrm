@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
 import type { ClientSnapshot, DocumentItem, SellerSnapshot } from '../../domain/document.ts';
 import type { Db } from '../../ports/index.ts';
 import {
@@ -43,6 +43,24 @@ export function listInvoices(db: Db, opts: { clientId?: string; status?: Invoice
     .where(and(...filters))
     .orderBy(desc(sql`coalesce(${invoices.invoiceDate}, substr(${invoices.createdAt}, 1, 10))`), desc(invoices.id))
     .limit(500);
+}
+
+/** Issued or sent proformas, oldest first: what clients still owe. */
+export function unpaidInvoices(db: Db) {
+  return db
+    .select(withNames)
+    .from(invoices)
+    .innerJoin(clients, eq(clients.id, invoices.clientId))
+    .leftJoin(projects, eq(projects.id, invoices.projectId))
+    .leftJoin(recurringSchedules, eq(recurringSchedules.id, invoices.scheduleId))
+    .where(inArray(invoices.status, ['issued', 'sent']))
+    .orderBy(asc(invoices.invoiceDate), asc(invoices.id))
+    .limit(200);
+}
+
+export async function draftCount(db: Db): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(invoices).where(eq(invoices.status, 'draft'));
+  return row?.n ?? 0;
 }
 
 export async function getInvoice(db: Db, id: string): Promise<InvoiceWithNames | undefined> {

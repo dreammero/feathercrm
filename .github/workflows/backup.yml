@@ -1,0 +1,63 @@
+name: Backup
+
+# Nightly at 21:30 UTC = 03:15 Nepal time (PLAN.md §14). Run it by hand from the Actions tab to rehearse.
+on:
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install age and rclone
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age rclone
+
+      # D1 is blocked for a few seconds while it exports.
+      - name: Export the database
+        run: pnpm exec wrangler d1 export feather-crm --remote --output dump.sql
+      # Fails the backup unless every table and trigger loads into an empty database.
+      - name: Check that the dump restores
+        run: node scripts/backup-check.ts dump.sql
+      - name: Encrypt
+        env:
+          AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+        run: |
+          name="feather-crm-$(date -u +%F).sql.age"
+          age -r "$AGE_RECIPIENT" -o "$name" dump.sql
+          rm -f dump.sql
+          echo "BACKUP_FILE=$name" >> "$GITHUB_ENV"
+
+      # Remotes "gdrive" (Google Drive, OAuth token) and "garage" (S3, read-only key). The variable is not
+      # called RCLONE_CONFIG: rclone reads that name as the path of its config file.
+      - name: Configure rclone
+        env:
+          RCLONE_CONF: ${{ secrets.RCLONE_CONFIG }}
+        run: |
+          mkdir -p ~/.config/rclone
+          printf '%s\n' "$RCLONE_CONF" > ~/.config/rclone/rclone.conf
+          chmod 600 ~/.config/rclone/rclone.conf
+      - name: Upload the database backup and keep 90 days
+        run: |
+          rclone copy "$BACKUP_FILE" gdrive:feather-crm-backups/db/
+          rclone delete --min-age 90d gdrive:feather-crm-backups/db/
+      # copy, not sync: a file deleted in the app stays in the backup.
+      - name: Copy project files and PDFs from Garage
+        run: rclone copy garage:feather-crm gdrive:feather-crm-backups/files/

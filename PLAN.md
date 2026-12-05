@@ -402,8 +402,9 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
   2. `age -r $AGE_RECIPIENT` → `feather-crm-YYYY-MM-DD.sql.age`.
   3. `rclone copy` → `gdrive:feather-crm-backups/`, then `rclone delete --min-age 90d`.
   - Secrets: `CLOUDFLARE_API_TOKEN` (D1 read), `CLOUDFLARE_ACCOUNT_ID`, `AGE_RECIPIENT`, `RCLONE_CONFIG` (OAuth token for the Drive remote).
-- **Garage objects** (PDFs and files) are synced nightly by the same workflow with `rclone sync garage:feather-crm gdrive:feather-crm-backups/files/` (rclone S3 remote, provider `Other`, a read-only Garage key in `RCLONE_CONFIG`). Coolify volume backups of the Garage data are a second copy.
-- **Restore from a dump:** `age -d` → create an empty D1 → `wrangler d1 execute <db> --remote --file dump.sql` → point the `wrangler.jsonc` binding at it → deploy.
+- **Garage objects** (PDFs and files) are copied nightly by the same workflow with `rclone copy garage:feather-crm gdrive:feather-crm-backups/files/` (copy, not sync, so files deleted in the app stay in the backup) (rclone S3 remote, provider `Other`, a read-only Garage key in `RCLONE_CONFIG`). Coolify volume backups of the Garage data are a second copy.
+- **Every backup is checked:** `scripts/backup-check.ts` loads the dump into an empty local D1 and compares the rows of every table and the triggers. A raw `wrangler d1 export` does not load as-is: tables are exported alphabetically with their rows, so `invoice_items` rows arrive before the `invoices` table exists ("no such table: main.invoices"). `scripts/restore-dump.ts` writes the same statements as tables → rows → indexes → triggers.
+- **Restore from a dump:** `age -d -i key.txt backup.sql.age > dump.sql` → `node scripts/restore-dump.ts dump.sql restore.sql` → create an empty D1 → `wrangler d1 execute <db> --remote --file restore.sql` → point the `wrangler.jsonc` binding at it → deploy. Rehearsed locally on 2026-12-05 (all tables and 12 triggers restored).
 - **Restore with Time Travel** (last 7 days on Free): `wrangler d1 time-travel info` / `restore --timestamp`.
 
 ## 15. Milestones
@@ -470,13 +471,18 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
 
 **Phase 3 handover:** README from zero (Cloudflare account, Access app, D1 creation, Garage on Coolify (bucket, key, HTTPS), secrets, Brevo domain DNS SPF/DKIM/DMARC, deploy, restore), known limitations, and what a future IRD-certified tax-invoice module needs (separate `tax_invoices` table and numbering, IRD bill format, CBMS real-time sync with retry queue, sales register, approval by the tax office). Items to "confirm with our tax advisor" are listed there.
 
-**Size target:** the brief asks for about 2,500 lines of application code (excluding tests and generated migrations). Actual: 1,406 after M1, about 3,000 after M3, 5,251 after M4 (the proforma editor, issue, browser PDF and upload checks). Projected about 6,200 after M7. The count is reported at each milestone.
+**Size target:** the brief asks for about 2,500 lines of application code (excluding tests and generated migrations). Actual: 1,406 after M1, about 3,000 after M3, 5,251 after M4 (the proforma editor, issue, browser PDF and upload checks), 6,968 after M7 (plus 213 lines of backup scripts). The count is reported at each milestone.
 
 ## 16. Still needed from you
 
 - M5 (done): sender `billing@crm.merodream.com`. The subdomain is authenticated in Brevo (DKIM CNAMEs `brevo1/brevo2._domainkey.crm`, its own DMARC). The root domain's mail stays on Zoho. `crm.merodream.com` has no MX, so set a Reply-to (e.g. info@merodream.com) in Settings.
 - Before M3 is deployed: Garage running on the Coolify VPS at an HTTPS hostname (e.g. `s3.merodream.com`), with bucket `feather-crm` and one access key for it (README will have the exact steps).
-- Before M7: an API token for CI (`wrangler login` is done).
+- To finish M7 (deploy), in this order:
+  1. A GitHub repository (private) for CI, and permission to push `main` to it.
+  2. GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, Workers Routes / custom domains for merodream.com), `CLOUDFLARE_ACCOUNT_ID`, `AGE_RECIPIENT` (an age public key whose private key is kept offline), `RCLONE_CONFIG` (remotes `gdrive` and `garage`).
+  3. A Cloudflare Access application for `crm.merodream.com` (who may sign in), then `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `wrangler.jsonc`.
+  4. Garage on the VPS at an HTTPS hostname: `S3_ENDPOINT` in `wrangler.jsonc`, and the `S3_*` keys and `BREVO_API_KEY` (rotated) as Worker secrets.
+  5. Production Settings after the first deploy: company details, sender `billing@crm.merodream.com`, Reply-to, approver email.
 - The original logo as PNG (≥ 400 px); the one in `spikes/assets` is cut from the sample PDF.
 - The PAN/VAT number (it goes into Settings).
 - Confirm with your tax advisor: whether the proforma should show the client's PAN; and whether carried-forward dues (as in the Plant Basti sample) may be listed as non-taxable lines on a proforma.
