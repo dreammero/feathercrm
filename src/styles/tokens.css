@@ -1,0 +1,130 @@
+/*
+ * Feather design tokens: the one source for the app (src/styles/app.css) and the public site
+ * (src/styles/landing.css). DESIGN.md explains the system; change a value here, never a copy of it.
+ *
+ * Every name is --fe-* so the landing page's design kit (which owns --bg, --ink, --r-sm, --ease …)
+ * can map its own tokens onto these without a clash. Colours use light-dark(): they follow the
+ * element's color-scheme, which the app sets from the theme toggle (the landing page stays light).
+ */
+
+@font-face {
+  font-family: 'Epilogue';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/vendor/epilogue.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Epilogue';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(/vendor/epilogue-ext.woff2) format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* ---------- colour: three grounds, one ink, one accent ---------- */
+  /* sand holds the shell, canvas is the page sheet, paper lifts cards off it */
+  --fe-sand: light-dark(#f2efe8, #080d12);
+  --fe-sand-hover: light-dark(#e9e5dc, #121a22);
+  --fe-canvas: light-dark(#fbfaf7, #0e151c);
+  --fe-paper: light-dark(#ffffff, #141d26);
+  --fe-paper-hover: light-dark(#f7f5f0, #1a2530);
+
+  --fe-ink: light-dark(#0b1d2c, #eaf0f3);
+  --fe-muted: light-dark(#5b6873, #9aa9b4);
+  --fe-line: light-dark(rgb(11 29 44 / 0.09), rgb(234 240 243 / 0.1));
+  --fe-line-strong: light-dark(rgb(11 29 44 / 0.18), rgb(234 240 243 / 0.2));
+
+  /* the accent: teal, for links, the current place, focus and data — never a big fill */
+  --fe-teal: light-dark(#0a7a7e, #5fd1c8);
+  --fe-teal-strong: light-dark(#065a5e, #8fe2da);
+  --fe-teal-soft: light-dark(#e0f1ef, rgb(95 209 200 / 0.14));
+
+  /* the action: solid ink buttons (inverted in dark) */
+  --fe-action: light-dark(#0b1d2c, #eaf0f3);
+  --fe-action-hover: light-dark(#1d3346, #ffffff);
+  --fe-action-ink: light-dark(#ffffff, #0b1d2c);
+
+  /* secondary hues: identity and data, never state on their own */
+  --fe-coral: light-dark(#ef6a43, #ff8460);
+  --fe-coral-ink: light-dark(#ad3a18, #ffa385);
+  --fe-coral-soft: light-dark(#fdebe4, rgb(255 132 96 / 0.15));
+  --fe-sun: light-dark(#f2b13f, #f7c35c);
+  --fe-sun-ink: light-dark(#7f5100, #f7cc72);
+  --fe-sun-soft: light-dark(#fcf1d9, rgb(247 195 92 / 0.14));
+  --fe-sky: light-dark(#3a84dc, #5ea4f2);
+  --fe-sky-ink: light-dark(#165aa6, #93c1f6);
+  --fe-sky-soft: light-dark(#e3eefb, rgb(94 164 242 / 0.15));
+
+  /* state */
+  --fe-ok: light-dark(#13704a, #63d39c);
+  --fe-ok-soft: light-dark(#e1f3e8, rgb(99 211 156 / 0.14));
+  --fe-danger: light-dark(#b42318, #f59289);
+  --fe-danger-soft: light-dark(#fde8e6, rgb(245 146 137 / 0.14));
+
+  /* data */
+  --fe-chart-1: light-dark(#12958c, #2fb0a6);
+  --fe-chart-2: light-dark(#ef6a43, #f2734b);
+
+  /* the mesh: soft light falling on a feature tile (teal, sky, sun, peach; never violet) */
+  --fe-mesh:
+    radial-gradient(120% 90% at 0% 0%, light-dark(#8fdcd3, #1b6560) 0%, transparent 55%),
+    radial-gradient(90% 80% at 100% 0%, light-dark(#a9cbf6, #1f3f66) 0%, transparent 60%),
+    radial-gradient(90% 90% at 100% 100%, light-dark(#f9d9a6, #18344f) 0%, transparent 60%),
+    radial-gradient(80% 80% at 0% 100%, light-dark(#f8bfa8, #143c45) 0%, transparent 60%), light-dark(#e4f2ef, #0f2a33);
+  --fe-mesh-ink: light-dark(#0b1d2c, #f1f6f7);
+  /* the tile behind the feather mark: always light, so the teal line art reads in both themes */
+  --fe-mark-tile: linear-gradient(140deg, #c4ebe5 0%, #e4eefa 55%, #f8e3cb 100%);
+  /* the night panel: the dark band and footer of the public site */
+  --fe-night: #0b1d2c;
+  --fe-night-raised: #132a3d;
+  --fe-night-ink: #f3f6f7;
+  --fe-night-muted: #a6b4be;
+
+  /* ---------- shape ---------- */
+  --fe-r-xs: 8px;
+  --fe-r-sm: 12px;
+  --fe-r-btn: 14px;
+  --fe-r-md: 16px;
+  --fe-r-lg: 24px;
+  --fe-r-xl: 32px;
+  --fe-r-pill: 999px;
+
+  --fe-shadow-sm: 0 1px 2px light-dark(rgb(11 29 44 / 0.05), rgb(0 0 0 / 0.3));
+  --fe-shadow-md:
+    0 1px 2px light-dark(rgb(11 29 44 / 0.04), rgb(0 0 0 / 0.3)),
+    0 8px 24px -12px light-dark(rgb(11 29 44 / 0.16), rgb(0 0 0 / 0.6));
+  --fe-shadow-lg:
+    0 2px 6px light-dark(rgb(11 29 44 / 0.05), rgb(0 0 0 / 0.35)),
+    0 24px 48px -16px light-dark(rgb(11 29 44 / 0.22), rgb(0 0 0 / 0.7));
+
+  /* ---------- type: Epilogue; tracking tightens and leading closes as size grows ---------- */
+  --fe-font: 'Epilogue', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fe-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --fe-t-display: clamp(1.875rem, 1.45rem + 1.1vw, 2.5rem);
+  --fe-t-h2: 1.375rem;
+  --fe-t-h3: 1.0625rem;
+  --fe-t-body: 1rem;
+  --fe-t-small: 0.875rem;
+  --fe-t-label: 0.75rem;
+  --fe-track-display: -0.035em;
+  --fe-track-heading: -0.02em;
+  --fe-track-label: 0.08em;
+
+  /* ---------- motion (DESIGN.md, Motion) ---------- */
+  --fe-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --fe-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --fe-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --fe-ease-hover: ease;
+  --fe-dur-press: 120ms;
+  --fe-dur-fast: 160ms;
+  --fe-dur-base: 220ms;
+  --fe-dur-slow: 320ms;
+}

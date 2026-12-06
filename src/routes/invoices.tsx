@@ -32,8 +32,9 @@ import { amountInWords } from '../domain/words.ts';
 import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
 import { DocumentView, INVOICE_COLUMNS, InvoiceEditor, InvoiceRows, TotalsPanel } from '../views/invoice.tsx';
-import { DataTable, PageHead, ToolbarSelect } from '../views/table.tsx';
-import { fragment, isHtmx, Notice, render } from '../views/layout.tsx';
+import { DataTable, ToolbarSelect } from '../views/table.tsx';
+import { fragment, isHtmx, render } from '../views/layout.tsx';
+import { Notice, PageHead, StatusPill } from '../views/ui.tsx';
 import type { AppEnv } from './env.ts';
 import { documentFor } from './invoice-pdf.ts';
 
@@ -155,15 +156,7 @@ async function editorPage(
     c,
     title,
     <>
-      <nav aria-label="breadcrumb">
-        <ul>
-          <li>
-            <a href="/invoices">Proformas</a>
-          </li>
-          <li>Draft</li>
-        </ul>
-      </nav>
-      <h1>{title}</h1>
+      <PageHead title={title} crumbs={[['Proformas', '/invoices']]} status={<StatusPill tone="draft">Draft</StatusPill>} />
       {inv.scheduleId && (
         <p>
           <small>
@@ -303,36 +296,28 @@ async function viewPage(c: Ctx, inv: InvoiceWithNames, opts: ViewOptions = {}) {
     c,
     `${inv.number ?? 'Proforma'} · ${inv.clientName}`,
     <>
-      <nav aria-label="breadcrumb">
-        <ul>
-          <li>
-            <a href="/invoices">Proformas</a>
-          </li>
-          <li>{inv.number}</li>
-        </ul>
-      </nav>
-      <hgroup class="page-head">
-        <h1>
-          {inv.number} <span class={`status status-${inv.status}`}>{STATUS_LABELS[inv.status]}</span>
-        </h1>
-        <div class="actions">
-          {inv.pdfKey && (
-            <a href={`/invoices/${inv.id}/pdf`} role="button" class="secondary">
-              Open PDF
-            </a>
-          )}
-          {inv.pdfKey && canSend(inv.status) && (
-            <a href={`/invoices/${inv.id}/send`} role="button">
-              {sends.length ? 'Email again' : 'Email proforma'}
-            </a>
-          )}
-          <form method="post" action={`/invoices/${inv.id}/duplicate`}>
-            <button type="submit" class="secondary outline">
-              Duplicate as draft
-            </button>
-          </form>
-        </div>
-      </hgroup>
+      <PageHead
+        title={inv.number}
+        crumbs={[['Proformas', '/invoices']]}
+        status={<StatusPill tone={inv.status}>{STATUS_LABELS[inv.status]}</StatusPill>}
+        sub={inv.clientName}
+      >
+        {inv.pdfKey && (
+          <a href={`/invoices/${inv.id}/pdf`} role="button" class="secondary">
+            Open PDF
+          </a>
+        )}
+        {inv.pdfKey && canSend(inv.status) && (
+          <a href={`/invoices/${inv.id}/send`} role="button">
+            {sends.length ? 'Email again' : 'Email proforma'}
+          </a>
+        )}
+        <form method="post" action={`/invoices/${inv.id}/duplicate`}>
+          <button type="submit" class="secondary outline">
+            Duplicate as draft
+          </button>
+        </form>
+      </PageHead>
       {opts.notice && <Notice kind="error">{opts.notice}</Notice>}
       {!inv.pdfKey && (
         <p class="notice" data-pdf-generate={inv.id} role="status" aria-live="polite">
@@ -508,7 +493,7 @@ export const invoiceRoutes = new Hono<AppEnv>()
       c,
       'New proforma',
       <>
-        <h1>New proforma</h1>
+        <PageHead title="New proforma" crumbs={[['Proformas', '/invoices']]} />
         <NewInvoiceForm form={form} clients={clients} />
       </>,
     );

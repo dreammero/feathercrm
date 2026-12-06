@@ -14,7 +14,8 @@ import { upcomingDrafts } from '../domain/recurring.ts';
 import { MonthlyChart } from '../views/chart.tsx';
 import { Icon } from '../views/icons.tsx';
 import { render } from '../views/layout.tsx';
-import { DataTable, EmptyRow, PageHead } from '../views/table.tsx';
+import { Figure, PageHead, Panel, StatusPill } from '../views/ui.tsx';
+import { DataTable, EmptyRow } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 
 const UPCOMING_DAYS = 30;
@@ -48,58 +49,38 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
         </a>
       </PageHead>
       <ul class="figures" aria-label="Figures">
-        <li class="figure">
-          <span class="figure-top">
-            <span class="figure-label">Outstanding, NPR</span>
-            <span class="figure-icon" aria-hidden="true">
-              <Icon name="wallet" />
-            </span>
-          </span>
-          <span class="figure-value" data-figure="outstanding">
-            {money(outstandingPaisa)}
-          </span>
-          <span class="figure-note">{plural(unpaid.length, 'unpaid proforma')}</span>
-        </li>
-        <li class={`figure${overdueCount ? ' figure-alert' : ''}`}>
-          <span class="figure-top">
-            <span class="figure-label">Overdue, NPR</span>
-            <span class="figure-icon" aria-hidden="true">
-              <Icon name="alert" />
-            </span>
-          </span>
-          <span class="figure-value" data-figure="overdue">
-            {money(overduePaisa)}
-          </span>
-          <span class="figure-note">{overdueCount ? `${plural(overdueCount, 'proforma')} past due` : 'Nothing past due'}</span>
-        </li>
-        <li class="figure">
-          <a href="/invoices?status=draft">
-            <span class="figure-top">
-              <span class="figure-label">Drafts to review</span>
-              <span class="figure-icon" aria-hidden="true">
-                <Icon name="draft" />
-              </span>
-            </span>
-            <span class="figure-value" data-figure="drafts">
-              {drafts}
-            </span>
-            <span class="figure-note">{drafts ? `${plural(drafts, 'draft')} to issue` : 'None waiting'}</span>
-          </a>
-        </li>
-        <li class="figure">
-          <a href="/projects?status=active">
-            <span class="figure-top">
-              <span class="figure-label">Active projects</span>
-              <span class="figure-icon" aria-hidden="true">
-                <Icon name="projects" />
-              </span>
-            </span>
-            <span class="figure-value" data-figure="projects">
-              {projects.length}
-            </span>
-            <span class="figure-note">Excludes leads and paused</span>
-          </a>
-        </li>
+        <Figure
+          name="outstanding"
+          tone="feature"
+          label="Outstanding, NPR"
+          icon="wallet"
+          value={money(outstandingPaisa)}
+          note={plural(unpaid.length, 'unpaid proforma')}
+        />
+        <Figure
+          name="overdue"
+          tone={overdueCount ? 'alert' : undefined}
+          label="Overdue, NPR"
+          icon="alert"
+          value={money(overduePaisa)}
+          note={overdueCount ? `${plural(overdueCount, 'proforma')} past due` : 'Nothing past due'}
+        />
+        <Figure
+          name="drafts"
+          href="/invoices?status=draft"
+          label="Drafts to review"
+          icon="draft"
+          value={drafts}
+          note={drafts ? `${plural(drafts, 'draft')} to issue` : 'None waiting'}
+        />
+        <Figure
+          name="projects"
+          href="/projects?status=active"
+          label="Active projects"
+          icon="projects"
+          value={projects.length}
+          note="Excludes leads and paused"
+        />
       </ul>
       <MonthlyChart points={monthlySeries(issued, paid, today)} indian={settings.indianGrouping} />
       {!settings.registrationNo && (
@@ -114,7 +95,7 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
         title={
           <>
             <h2>Unpaid proformas</h2>
-            <span class="status status-issued">{unpaid.length}</span>
+            <StatusPill tone="issued">{unpaid.length}</StatusPill>
           </>
         }
         columns={[
@@ -147,12 +128,12 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
                       {overdue && (
                         <>
                           {' '}
-                          <span class="status status-cancelled">Overdue</span>
+                          <StatusPill tone="cancelled">Overdue</StatusPill>
                         </>
                       )}
                     </td>
                     <td>
-                      <span class={`status status-${i.status}`}>{STATUS_LABELS[i.status]}</span>
+                      <StatusPill tone={i.status}>{STATUS_LABELS[i.status]}</StatusPill>
                     </td>
                     <td class="num" data-value={String(i.totalPaisa)}>
                       {money(i.totalPaisa)}
@@ -180,9 +161,8 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
       />
 
       <div class="split">
-        <section class="panel">
-          <h2>Active projects</h2>
-          {projects.length ? (
+        <Panel title="Active projects" action={<a href="/projects?status=active">All projects</a>} empty="No active projects.">
+          {projects.length > 0 && (
             <ul>
               {projects.map((p) => (
                 <li>
@@ -190,13 +170,14 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p>No active projects.</p>
           )}
-        </section>
-        <section class="panel">
-          <h2>Recurring drafts, next {UPCOMING_DAYS} days</h2>
-          {upcoming.length ? (
+        </Panel>
+        <Panel
+          title={`Recurring drafts, next ${UPCOMING_DAYS} days`}
+          action={<a href="/schedules">Schedules</a>}
+          empty="None in the next 30 days."
+        >
+          {upcoming.length > 0 && (
             <ul>
               {upcoming.map((u) => (
                 <li>
@@ -208,12 +189,8 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p>
-              None. <a href="/schedules">Recurring schedules</a>
-            </p>
           )}
-        </section>
+        </Panel>
       </div>
     </>,
   );

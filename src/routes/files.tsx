@@ -7,7 +7,8 @@ import { projectFiles } from '../db/schema.ts';
 import { formatTimestampNpt } from '../domain/clock.ts';
 import { ulid } from '../domain/ids.ts';
 import { ACCEPT, ALLOWED_EXTENSIONS, checkUpload, cleanFilename, keySlug, UploadError } from '../domain/uploads.ts';
-import { fragment, isHtmx, Notice, render } from '../views/layout.tsx';
+import { fragment, isHtmx, render } from '../views/layout.tsx';
+import { Notice } from '../views/ui.tsx';
 import type { AppEnv } from './env.ts';
 
 type Ctx = Context<AppEnv>;

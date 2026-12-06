@@ -1,4 +1,6 @@
-// Copies vendored browser assets (Pico, htmx, the Epilogue UI font) into public/vendor and bundles src/client/{app,pdf,landing-head}.ts into public/.
+// Copies vendored browser assets (Pico, htmx, the Epilogue UI font) into public/vendor, bundles
+// src/client/{app,pdf,landing-head}.ts into public/, and src/styles/{app,landing}.css (with their
+// @imports, the shared tokens first) into public/app.css and public/landing.css.
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 
@@ -26,4 +28,14 @@ await build({
   target: 'es2022',
   logLevel: 'warning',
 });
-console.log('public/vendor and client bundles ready');
+await build({
+  entryPoints: { app: `${root}src/styles/app.css`, landing: `${root}src/styles/landing.css` },
+  outdir: `${root}public`,
+  bundle: true,
+  minify: true,
+  // Fonts and images are served from the site root; the bundle keeps those URLs as they are.
+  external: ['/vendor/*', '/images/*', '/assets/*'],
+  target: ['chrome123', 'safari17.5', 'firefox120'],
+  logLevel: 'warning',
+});
+console.log('public/vendor, client bundles and stylesheets ready');

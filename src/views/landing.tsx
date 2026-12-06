@@ -1,10 +1,13 @@
 // The public landing page (signed-out visitors at /) and the legal pages, built on the design kit in
-// public/assets (system.css, layout.css, motion, the counter moment) with page CSS in public/landing.css.
-// Deal (design skill): software page, triptych hero, nav-split, footer-columns, close-word, rhythm space,
-// tonal buttons, the brand's own teal and Epilogue, the feather logo as the mark, moment counter-rolls.
+// public/assets (system.css, layout.css, motion, the counter moment) with page CSS in src/styles/landing.css,
+// which maps the kit's palette onto the shared tokens (src/styles/tokens.css, DESIGN.md).
+// Structure after Calendly's home page: a mesh hero panel over the product, tabbed screens, a four-step row,
+// a dark stats band, a split section with a picker beside a lit tile, a feature grid, the plan, the questions,
+// the demo form and a dark rounded footer. Moment: counter-rolls. Buttons: solid; the secondary is outlined.
 // The CSP allows no inline script or style: positions live in landing.css, the head guard in landing-head.js.
 import { html } from 'hono/html';
 import type { Child } from 'hono/jsx';
+import { Icon, type IconName } from './icons';
 
 export interface DemoFormState {
   values: Record<string, string>;
@@ -21,41 +24,28 @@ const DESCRIPTION =
 
 const shot = (name: string) => `/images/landing/${name}.webp`;
 
-/** Each screen's own size (width and height on every img, so nothing shifts while it loads). */
-const SIZE: Record<string, readonly [number, number]> = {
-  'app-list': [1440, 900],
-  'app-proforma': [1100, 1011],
-  'demo-settings': [1000, 658],
-  'faq-numbering': [1000, 484],
-  'hero-audit': [760, 797],
-  'hero-chart': [1240, 538],
-  'hero-clients': [560, 525],
-  'hero-figures': [600, 226],
-  'hero-proforma': [760, 698],
-  'menu-dashboard': [640, 278],
-  'menu-proforma': [640, 244],
-  'menu-vat': [640, 267],
-  'pricing-projects': [1260, 693],
-  'tab-audit': [1000, 1245],
-  'tab-dashboard': [1260, 926],
-  'tab-issue': [1260, 926],
-  'tab-recurring': [1260, 1112],
+/** Each screen's own size and its smaller copies (`name-<w>.webp`), captured from the app with a fictional firm. */
+const SCREENS: Record<string, { size: readonly [number, number]; smaller?: readonly number[] }> = {
+  'hero-app': { size: [2000, 1250], smaller: [640, 1200] },
+  'tab-proformas': { size: [1600, 1000], smaller: [800] },
+  'tab-clients': { size: [1600, 1000], smaller: [800] },
+  'tab-recurring': { size: [1600, 1000], smaller: [800] },
+  'tab-audit': { size: [1600, 1000], smaller: [800] },
+  'step-draft': { size: [720, 540] },
+  'step-issue': { size: [720, 540] },
+  'step-send': { size: [720, 540] },
+  'step-paid': { size: [720, 540] },
+  'tile-numbering': { size: [1000, 630], smaller: [560] },
+  'tile-proforma': { size: [1000, 1042], smaller: [560] },
+  'tile-audit': { size: [1000, 1090], smaller: [560] },
 };
 
-/** A screen at its own size, with smaller copies (`name-<w>.webp`) the browser picks from by `sizes`. */
-function Img(p: {
-  name: string;
-  alt: string;
-  smaller?: readonly number[];
-  sizes?: string;
-  class?: string;
-  eager?: boolean;
-  /** On the first screen, but not the main picture. */
-  soon?: boolean;
-}) {
-  const [w, h] = SIZE[p.name] ?? [0, 0];
-  const set = p.smaller?.length
-    ? [...p.smaller.map((x) => `${shot(`${p.name}-${x}`)} ${x}w`), `${shot(p.name)} ${w}w`].join(', ')
+/** A screen at its own size (width and height on every img, so nothing shifts while it loads). */
+function Img(p: { name: string; alt: string; sizes?: string; class?: string; eager?: boolean }) {
+  const { size, smaller = [] } = SCREENS[p.name] ?? { size: [0, 0] as const };
+  const [w, h] = size;
+  const set = smaller.length
+    ? [...smaller.map((x) => `${shot(`${p.name}-${x}`)} ${x}w`), `${shot(p.name)} ${w}w`].join(', ')
     : undefined;
   return (
     <img
@@ -66,28 +56,25 @@ function Img(p: {
       width={w}
       height={h}
       alt={p.alt}
-      loading={p.eager || p.soon ? undefined : 'lazy'}
+      loading={p.eager ? undefined : 'lazy'}
       fetchpriority={p.eager ? 'high' : undefined}
     />
-  );
-}
-
-/** A screen with a 640px copy, and optionally a portrait capture of the same screen (`-tall`) up to the width `tall` names. */
-function Shot(p: { name: string; alt: string; tall?: string }) {
-  const img = <Img name={p.name} alt={p.alt} smaller={[640]} sizes="(max-width: 1023px) 100vw, 50vw" />;
-  if (!p.tall) return img;
-  return (
-    <picture>
-      <source media={p.tall} srcset={shot(`${p.name}-tall`)} />
-      {img}
-    </picture>
   );
 }
 
 function Logo(p: { lazy?: boolean }) {
   return (
     <a class="nav__logo" href="/#top">
-      <img class="logo-mark" src="/images/feather-mark.png" alt="" width="28" height="28" loading={p.lazy ? 'lazy' : undefined} />
+      <span class="logo-tile">
+        <img
+          class="logo-mark"
+          src="/images/feather-mark.png"
+          alt=""
+          width="24"
+          height="24"
+          loading={p.lazy ? 'lazy' : undefined}
+        />
+      </span>
       <span class="logo-name">Feather CRM</span>
     </a>
   );
@@ -116,7 +103,7 @@ function Head(p: { title: string; description: string; home: boolean }) {
       <meta name="twitter:card" content="summary_large_image" />
       <link rel="icon" href="/favicon.png" type="image/png" />
       <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-      <meta name="theme-color" content="#f3f6f5" />
+      <meta name="theme-color" content="#fbfaf7" />
       {/* <link rel="canonical" href="https://the production domain/"> once the domain is final */}
       <meta name="site-kind" content="software" />
       <meta name="page-type" content="software" />
@@ -124,12 +111,9 @@ function Head(p: { title: string; description: string; home: boolean }) {
       <link rel="stylesheet" href="/assets/system.css" />
       <link rel="stylesheet" href="/assets/ui/cards.css" />
       <link rel="stylesheet" href="/assets/motion/motion.css" />
-      <link rel="stylesheet" href="/assets/backgrounds/backgrounds.css" />
       <link rel="stylesheet" href="/assets/layout/layout.css" />
-      <link rel="stylesheet" href="/assets/icons/icon.css" />
       <link rel="stylesheet" href="/landing.css" />
       <script src="/landing-head.js"></script>
-      <script src="/assets/backgrounds/backgrounds.js"></script>
       {p.home && (
         <>
           <link rel="modulepreload" href="/assets/moments/moments.js" />
@@ -141,72 +125,31 @@ function Head(p: { title: string; description: string; home: boolean }) {
   );
 }
 
+const NAV_LINKS = [
+  ['product', 'Product'],
+  ['steps', 'How it works'],
+  ['pricing', 'Pricing'],
+  ['faq', 'Questions'],
+] as const;
+
 function Nav(p: { home: boolean }) {
   const to = (id: string) => (p.home ? `#${id}` : `/#${id}`);
   return (
-    <header class="nav nav--split">
+    <header class="nav">
       <div class="wrap nav__bar">
         <a class="skip-link" href="#top">
           Skip to content
         </a>
-        <nav class="nav__links" aria-label="Main">
-          <div class="nav__item">
-            <a class="nav__link" href={to('product')}>
-              Product{' '}
-              <svg class="chev" viewBox="0 0 12 12" aria-hidden="true">
-                <path
-                  d="M3 4.5l3 3 3-3"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </a>
-            <div class="nav__menu">
-              <div class="wrap grid">
-                <a class="menu-card span-4" href={to('product')}>
-                  <div class="panel">
-                    <Img class="frame__img" name="menu-proforma" alt="A proforma open in Feather CRM" />
-                  </div>
-                  <span class="t-card">Proformas</span>
-                  <span class="t-small muted">Numbered, locked and emailed as a PDF</span>
-                </a>
-                <a class="menu-card span-4" href={to('features')}>
-                  <div class="panel">
-                    <Img class="frame__img" name="menu-dashboard" alt="The dashboard chart of issued and paid amounts" />
-                  </div>
-                  <span class="t-card">Dashboard</span>
-                  <span class="t-small muted">What clients owe, month by month</span>
-                </a>
-                <a class="menu-card span-4" href={to('nepal')}>
-                  <div class="panel">
-                    <Img class="frame__img" name="menu-vat" alt="VAT at 13% and the total on a proforma" />
-                  </div>
-                  <span class="t-card">VAT and fiscal years</span>
-                  <span class="t-small muted">13% VAT and Bikram Sambat numbering</span>
-                </a>
-              </div>
-            </div>
-          </div>
-          <div class="nav__item">
-            <a class="nav__link" href={to('features')}>
-              Features
-            </a>
-          </div>
-          <div class="nav__item">
-            <a class="nav__link" href={to('pricing')}>
-              Pricing
-            </a>
-          </div>
-          <div class="nav__item">
-            <a class="nav__link" href={to('faq')}>
-              Questions
-            </a>
-          </div>
-        </nav>
         <Logo />
+        <nav class="nav__links" aria-label="Main">
+          {NAV_LINKS.map(([id, label]) => (
+            <div class="nav__item">
+              <a class="nav__link" href={to(id)}>
+                {label}
+              </a>
+            </div>
+          ))}
+        </nav>
         <div class="nav__actions">
           <a class="nav__link" href="/sign-in">
             Sign in
@@ -232,23 +175,16 @@ function FooterLinks(p: { home: boolean }) {
       <div class="grid">
         <div class="span-4 stack-4">
           <Logo lazy />
-          <p class="footer__lede">Feather CRM is made by Dream Mero Pvt. Ltd. in Pokhara, Nepal.</p>
+          <p class="footer__lede">Dream Mero Pvt. Ltd., Pokhara, Nepal</p>
         </div>
         <div class="span-3 start-7 footer__col">
           <h3>Product</h3>
           <ul>
-            <li>
-              <a href={to('product')}>Proformas</a>
-            </li>
-            <li>
-              <a href={to('features')}>Features</a>
-            </li>
-            <li>
-              <a href={to('pricing')}>Pricing</a>
-            </li>
-            <li>
-              <a href={to('faq')}>Questions</a>
-            </li>
+            {NAV_LINKS.map(([id, label]) => (
+              <li>
+                <a href={to(id)}>{label}</a>
+              </li>
+            ))}
           </ul>
         </div>
         <div class="span-3 footer__col">
@@ -271,7 +207,6 @@ function FooterLinks(p: { home: boolean }) {
       </div>
       <div class="footer__legal">
         <span>&copy; 2026 Dream Mero Pvt. Ltd.</span>
-        <div class="socials"></div>
       </div>
     </div>
   );
@@ -287,86 +222,32 @@ function Scripts() {
   );
 }
 
+/** The first screen: the words centred on a mesh panel, the app window rising out of its foot. */
 function Hero() {
   return (
-    <section class="hero hero--triptych" data-enter aria-labelledby="hero-h">
+    <section class="hero hero--panel" data-enter aria-labelledby="hero-h">
       <div class="wrap">
-        <div class="hero-text grid hero__grid">
-          <div class="span-3">
-            <h1 id="hero-h">Proforma CRM for Nepali firms</h1>
-            <p class="hero__lead">
-              Clients, projects and numbered proformas in one place, with 13% VAT and Bikram Sambat fiscal years worked out for
-              you.
-            </p>
-          </div>
-          <div
-            class="ly-collage span-6 start-4"
-            role="img"
-            aria-label="Feather CRM screens: a proforma with its totals, the dashboard chart of issued and paid amounts, and the audit log"
-          >
-            <div class="ly-collage__set is-on">
-              <div class="ly-piece pc-doc">
-                <Img name="hero-proforma" alt="" eager smaller={[240, 480]} sizes="(max-width: 1023px) 92vw, 370px" />
-              </div>
-              <div class="ly-piece pc-card pc-totals">
-                <span class="pc-label">PI-2083-84-0012 · Saathi Handicrafts</span>
-                <dl>
-                  <div>
-                    <dt>Taxable</dt>
-                    <dd>78,000.00</dd>
-                  </div>
-                  <div>
-                    <dt>VAT 13%</dt>
-                    <dd>10,140.00</dd>
-                  </div>
-                  <div class="pc-total">
-                    <dt>Total, NPR</dt>
-                    <dd>88,140.00</dd>
-                  </div>
-                </dl>
-              </div>
-              <div class="ly-piece pc-card pc-mail">
-                <span class="pc-label">Emailed with the PDF attached</span>
-                <strong>PI-2083-84-0012.pdf</strong>
-                <span class="pc-note">To Saathi Handicrafts · Dec 2, 2026</span>
-              </div>
-              <div class="ly-piece pc-card pc-status">
-                <span class="pc-label">Due date</span>
-                <strong>Jan 1, 2027</strong>
-                <span class="pc-pill">Sent</span>
-              </div>
-            </div>
-            <div class="ly-collage__set" aria-hidden="true">
-              <div class="ly-piece pc-chart">
-                <Img name="hero-chart" alt="" soon smaller={[240, 480]} sizes="(max-width: 1023px) 85vw, 580px" />
-              </div>
-              <div class="ly-piece pc-figures">
-                <Img name="hero-figures" alt="" soon smaller={[240, 480]} sizes="(max-width: 1023px) 44vw, 300px" />
-              </div>
-              <div class="ly-piece pc-card pc-owed">
-                <span class="pc-label">Outstanding</span>
-                <strong>NPR 2,98,885.00</strong>
-                <span class="pc-note">4 unpaid proformas</span>
-              </div>
-            </div>
-            <div class="ly-collage__set" aria-hidden="true">
-              <div class="ly-piece pc-audit">
-                <Img name="hero-audit" alt="" soon smaller={[240, 480]} sizes="(max-width: 1023px) 48vw, 340px" />
-              </div>
-              <div class="ly-piece pc-card pc-next">
-                <span class="pc-label">Recurring draft</span>
-                <strong>Monthly maintenance</strong>
-                <span class="pc-note">Lakeside Bakery · drafted Dec 13</span>
-              </div>
-              <div class="ly-piece pc-clients">
-                <Img name="hero-clients" alt="" soon smaller={[240, 480]} sizes="(max-width: 1023px) 30vw, 215px" />
-              </div>
-            </div>
-          </div>
-          <div class="span-3 start-10 hero__cta">
+        <div class="hero-text">
+          <h1 id="hero-h">Proforma CRM for Nepali firms</h1>
+          <p class="hero__lead">
+            Clients, projects and numbered proformas in one place, with 13% VAT and Bikram Sambat fiscal years worked out for you.
+          </p>
+          <div class="btn-row">
             <a class="btn btn--primary" href="#demo">
               {MAIN_ACTION}
             </a>
+            <a class="btn btn--secondary" href="#product">
+              See the product
+            </a>
+          </div>
+          <p class="hero__fine">{PRICE} · Sign in with an emailed link, no passwords</p>
+          <div class="hero__window">
+            <Img
+              name="hero-app"
+              eager
+              sizes="(max-width: 1279px) 96vw, 1180px"
+              alt="The Feather CRM dashboard: what clients owe, what is past due, drafts to review, and twelve months of issued and paid amounts"
+            />
           </div>
         </div>
       </div>
@@ -374,36 +255,128 @@ function Hero() {
   );
 }
 
+const TABS = [
+  {
+    id: 'proformas',
+    label: 'Proformas',
+    title: 'Numbered, locked and emailed',
+    text: 'Draft a proforma for a client and project, then issue it: Feather CRM gives it the next number of the fiscal year. The PDF is made in your browser and emailed from the app.',
+    alt: 'The proformas list with numbers, clients, dates, totals in NPR and status',
+  },
+  {
+    id: 'clients',
+    label: 'Clients',
+    title: 'Clients and their projects',
+    text: "Each client's billing email, PAN, contacts and projects in one record. Bring up to 500 rows in from a CSV file, and export them the same way.",
+    alt: 'The clients list with billing emails and status, and the Columns, Export and Import tools',
+  },
+  {
+    id: 'recurring',
+    label: 'Recurring',
+    title: 'Retainers that draft themselves',
+    text: 'Set a monthly, quarterly or yearly schedule on a project. Each morning Feather CRM drafts the proformas that are due, for you to check and issue.',
+    alt: 'Recurring schedules with their frequency, next period and next draft date',
+  },
+  {
+    id: 'audit',
+    label: 'Audit log',
+    title: 'Who did what, and when',
+    text: 'Every issue, payment, edit, email and sign-in goes into the audit log with who did it and when. Filter it by person, record or action.',
+    alt: 'The audit log as a timeline of entries with tags and times',
+  },
+] as const;
+
 function Product() {
   return (
     <section class="section" id="product" aria-labelledby="product-h">
       <div class="wrap">
-        <div class="grid">
-          <h2 id="product-h" class="span-5">
-            Every client and proforma in one window
-          </h2>
-          <div class="span-6 start-7 stack-4">
-            <p>
-              Pick a client, draft the proforma, issue it. Feather CRM gives it the next number, such as PI-2083-84-0012, and
-              locks it from then on.
-            </p>
-            <a class="link" href="#features">
-              See the four daily jobs
-            </a>
-          </div>
+        <div class="section-head section-head--center">
+          <h2 id="product-h">Every client and proforma in one window</h2>
         </div>
-        <div
-          class="app-shot fill ui"
-          role="img"
-          aria-label="The proformas list beside an issued proforma for Saathi Handicrafts, with VAT at 13% and the total in words"
-        >
-          <div class="app-shot__pane app-shot__pane--list">
-            <Img name="app-list" alt="" />
-          </div>
-          <div class="app-shot__pane app-shot__pane--open">
-            <Img name="app-proforma" alt="" smaller={[640]} sizes="(max-width: 1023px) 90vw, 700px" />
-          </div>
+        <div class="tabs product-tabs" role="tablist" aria-label="Screens">
+          {TABS.map((t, i) => (
+            <button
+              class="tab"
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={i === 0 ? 'true' : 'false'}
+              aria-controls={`panel-${t.id}`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
+        <div class="tour fill">
+          {TABS.map((t, i) => (
+            <div class="tour__panel" role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={i > 0}>
+              <div class="tour__copy">
+                <h3>{t.title}</h3>
+                <p>{t.text}</p>
+                <a class="link" href="#demo">
+                  See it with your own clients
+                </a>
+              </div>
+              <div class="tour__screen">
+                <Img name={`tab-${t.id}`} alt={t.alt} sizes="(max-width: 1023px) 92vw, 760px" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const STEPS = [
+  {
+    name: 'Draft',
+    text: 'Pick the client and project, then add lines and rates. VAT at 13% is worked out to the paisa.',
+    screen: 'step-draft',
+    alt: 'A draft proforma for North Ridge Treks with its client, project, VAT and lines',
+  },
+  {
+    name: 'Issue',
+    text: 'Issuing takes the next number, such as PI-2083-84-0013, and locks the proforma for good.',
+    screen: 'step-issue',
+    alt: 'Proforma PI-2083-84-0013, issued, with its Open PDF and Email actions',
+  },
+  {
+    name: 'Send',
+    text: "Email the PDF to the client's billing address. Every send is kept on the proforma.",
+    screen: 'step-send',
+    alt: 'The email form for PI-2083-84-0013 with its recipient, subject and message',
+  },
+  {
+    name: 'Get paid',
+    text: 'Mark it paid, then note the Tax invoice no. from your accounting software.',
+    screen: 'step-paid',
+    alt: 'Proforma PI-2083-84-0010 marked paid on November 30, 2026',
+  },
+] as const;
+
+function Steps() {
+  return (
+    <section class="section" id="steps" aria-labelledby="steps-h">
+      <div class="wrap">
+        <div class="section-head section-head--center">
+          <h2 id="steps-h">From draft to paid in four steps</h2>
+          <p class="t-lead">The same four steps for a one-off job and a monthly retainer.</p>
+        </div>
+        <ol class="steps fill">
+          {STEPS.map((step, i) => (
+            <li class="step">
+              <div class="step__copy">
+                <span class="step-num">{i + 1}</span>
+                <h3 class="t-card">{step.name}</h3>
+                <p>{step.text}</p>
+              </div>
+              <div class="step__screen">
+                <Img name={step.screen} alt={step.alt} />
+              </div>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
@@ -411,7 +384,7 @@ function Product() {
 
 function Nepal() {
   return (
-    <section class="section" id="nepal" aria-labelledby="nepal-h">
+    <section class="section band" id="nepal" aria-labelledby="nepal-h">
       <div class="wrap">
         <div class="section-head">
           <h2 id="nepal-h">
@@ -443,74 +416,135 @@ function Nepal() {
   );
 }
 
-const TABS = [
+const TRUST = [
   {
-    id: 'issue',
-    label: 'Issue',
-    text: 'Issuing takes the next number for the fiscal year and locks the proforma. The PDF is made in your browser and emailed from Feather CRM.',
-    screen: 'tab-issue',
-    alt: 'An issued proforma with its Send, Mark paid and Download PDF actions',
+    id: 'numbering',
+    title: 'A series for each fiscal year',
+    text: 'Each fiscal year from Shrawan 1 starts its own series. Set the prefix and raise the next number in Settings; a number is never used twice.',
+    alt: 'Proforma numbering in Settings: the next number of each fiscal year',
   },
   {
-    id: 'repeat',
-    label: 'Recurring',
-    text: 'Set a monthly, quarterly or yearly schedule once. Each morning Feather CRM drafts the proformas that are due, for you to check and issue.',
-    screen: 'tab-recurring',
-    alt: 'Recurring schedules with their next draft dates',
+    id: 'proforma',
+    title: 'Locked once issued',
+    text: 'An issued proforma and its lines cannot be edited or deleted, in the app or in the database. Duplicate it as a new draft instead.',
+    alt: 'An issued proforma for Saathi Handicrafts with VAT at 13%, the total and the total in words',
   },
   {
-    id: 'owed',
-    label: 'Dashboard',
-    text: 'The dashboard shows what clients owe, what is past due, and twelve months of issued and paid amounts side by side.',
-    screen: 'tab-dashboard',
-    alt: 'The dashboard with outstanding and overdue figures and the monthly chart',
-  },
-  {
-    id: 'check',
-    label: 'Audit log',
-    text: 'Every issue, payment, edit and sign-in goes into the audit log with who did it and when. Filter it by person, record or action.',
-    screen: 'tab-audit',
-    alt: 'The audit log as a timeline with tags and times',
+    id: 'audit',
+    title: 'Every change on the record',
+    text: 'The audit log keeps each issue, send, payment and sign-in, with who did it and when.',
+    alt: 'The audit log: PDFs stored, sign-ins and new drafts, with who and when',
   },
 ] as const;
 
-function Features() {
+/** A picker beside a lit tile: choosing a row brings its screen to the tile (system.js runs the tabs). */
+function Trust() {
   return (
-    <section class="section" id="features" aria-labelledby="features-h">
+    <section class="section" id="trust" aria-labelledby="trust-h">
       <div class="wrap">
-        <div class="grid">
-          <div class="span-5">
-            <div class="section-head">
-              <h2 id="features-h">
-                The work around each proforma. <span class="muted">Each job has its own screen.</span>
-              </h2>
-            </div>
-            <div class="tabs" role="tablist" aria-label="Jobs">
-              {TABS.map((t, i) => (
+        <div class="grid fill trust">
+          <div class="span-5 trust__copy">
+            <h2 id="trust-h">Numbers you can stand behind</h2>
+            <div class="picker" role="tablist" aria-label="Safeguards" aria-orientation="vertical">
+              {TRUST.map((t, i) => (
                 <button
-                  class="tab"
+                  class="picker__item"
                   type="button"
                   role="tab"
-                  id={`tab-${t.id}`}
+                  id={`trust-${t.id}`}
                   aria-selected={i === 0 ? 'true' : 'false'}
-                  aria-controls={`panel-${t.id} screen-${t.id}`}
+                  aria-controls={`trust-screen-${t.id}`}
                 >
-                  {t.label}
+                  <span class="picker__title">{t.title}</span>
+                  <span class="picker__text">{t.text}</span>
                 </button>
               ))}
             </div>
-            {TABS.map((t, i) => (
-              <div class="tab-panel" role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={i > 0}>
-                <p>{t.text}</p>
+          </div>
+          <div class="span-6 start-7 lit-tile">
+            {TRUST.map((t, i) => (
+              <div
+                class={`lit-tile__screen lit-tile__screen--${t.id}`}
+                role="tabpanel"
+                id={`trust-screen-${t.id}`}
+                aria-labelledby={`trust-${t.id}`}
+                hidden={i > 0}
+              >
+                <Img name={`tile-${t.id}`} alt={t.alt} sizes="(max-width: 1023px) 80vw, 480px" />
               </div>
             ))}
           </div>
-          <div class="frame frame--split span-6 start-7 tour-frame">
-            {TABS.map((t, i) => (
-              <div class="tour-screen" id={`screen-${t.id}`} hidden={i > 0}>
-                <Img name={t.screen} alt={t.alt} smaller={[640]} sizes="(max-width: 1023px) 100vw, 50vw" />
-              </div>
-            ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const INCLUDED: readonly (readonly [IconName, string, string, string])[] = [
+  ['upload', 'teal', 'CSV import and export', 'Clients and projects in, up to 500 rows at once; proformas out.'],
+  ['file', 'coral', 'PDF made in your browser', 'Your logo, signature, stamp and payment QR on every page.'],
+  ['inbox', 'sky', 'Email from the app', "Send the PDF to the client's billing address, with copies."],
+  ['calendar', 'sun', 'AD and BS dates', 'Print dates in AD, in BS, or both, on every proforma.'],
+  ['wallet', 'teal', 'Lakh and crore', 'Amounts group the Nepali way, with the total in words.'],
+  ['audit', 'coral', 'Audit log', 'Every change, email and sign-in, newest first.'],
+  ['users', 'sky', 'Admins and members', 'Invite your team; admins look after settings and users.'],
+  ['projects', 'sun', 'Files on projects', 'Briefs and contracts kept beside the work they belong to.'],
+  ['moon', 'teal', 'Light and dark', 'The app follows your system, or the theme you choose.'],
+];
+
+function Included() {
+  return (
+    <section class="section" id="included" aria-labelledby="included-h">
+      <div class="wrap">
+        <div class="section-head section-head--center">
+          <h2 id="included-h">Everything a small firm bills with</h2>
+          <p class="t-lead">One plan, every feature, for everyone in the firm.</p>
+        </div>
+        <ul class="included fill">
+          {INCLUDED.map(([icon, hue, name, text]) => (
+            <li class="included__item">
+              <span class={`included__icon included__icon--${hue}`}>
+                <Icon name={icon} size={22} />
+              </span>
+              <h3 class="t-card">{name}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Pricing() {
+  return (
+    <section class="section" id="pricing" aria-labelledby="pricing-h">
+      <div class="wrap">
+        <div class="grid fill pricing">
+          <div class="span-5 stack-4 pricing__copy">
+            <h2 id="pricing-h">One plan for the whole firm</h2>
+            <p class="t-lead">
+              Every feature for every user in your firm. We confirm the price for your firm by email before you start.
+            </p>
+          </div>
+          <div class="span-6 start-7 plan">
+            <p class="plan__name">Feather CRM</p>
+            <p class="price">
+              <span class="muted">Starting from just</span>
+              <span class="t-stat">$5</span>
+              <span class="muted">per month</span>
+            </p>
+            <ul class="checks plan__checks">
+              <li>Clients, projects and files</li>
+              <li>Proformas with PDF and email</li>
+              <li>Recurring drafts each morning</li>
+              <li>Dashboard, CSV import and export</li>
+              <li>Audit log, admins and members</li>
+            </ul>
+            <a class="btn btn--primary" href="#demo">
+              {MAIN_ACTION}
+              <Arrow />
+            </a>
           </div>
         </div>
       </div>
@@ -539,79 +573,31 @@ const QUESTIONS = [
     'What about monthly retainers?',
     'Set a monthly, quarterly or yearly schedule on a project. Feather CRM drafts the proforma on the day, and you check and issue it.',
   ],
+  [
+    'Can my whole team use it?',
+    'Yes. Add as many people as you need. Admins look after settings and users; members work with clients, projects and proformas.',
+  ],
+  ['How do we sign in?', 'With a link sent to your work email. There are no passwords to remember, and each link works once.'],
+  [
+    'Can dates show in Bikram Sambat?',
+    'Yes. Proformas print dates in AD, in BS, or both, and numbering follows the fiscal year from Shrawan 1.',
+  ],
 ] as const;
 
 function Faq() {
   return (
     <section class="section" id="faq" aria-labelledby="faq-h">
       <div class="wrap">
-        <div class="grid">
-          <div class="span-5 faq-copy">
-            <h2 id="faq-h">Questions firms ask first</h2>
-            <div class="frame faq-frame">
-              <Shot
-                name="faq-numbering"
-                tall="(max-width: 639px)"
-                alt="Proforma numbering in Settings: the next number of each fiscal year"
-              />
-            </div>
-          </div>
-          <div class="faq span-6 start-7">
-            {QUESTIONS.map(([q, a]) => (
-              <div class="faq__item">
-                <h3>{q}</h3>
-                <p>{a}</p>
-              </div>
-            ))}
-          </div>
+        <div class="section-head">
+          <h2 id="faq-h">Questions firms ask first</h2>
         </div>
-      </div>
-    </section>
-  );
-}
-
-function Pricing() {
-  return (
-    <section class="section" id="pricing" aria-labelledby="pricing-h">
-      <div class="wrap">
-        <div class="grid">
-          <div class="span-5 stack-6">
-            <h2 id="pricing-h">One plan for the whole firm</h2>
-            <p class="price">
-              <span class="muted">Starting from just</span>
-              <span class="t-stat">$5</span>
-              <span class="muted">per month</span>
-            </p>
-            <ul class="rows">
-              <li>
-                <span class="rows__name">Clients, projects and files</span>
-              </li>
-              <li>
-                <span class="rows__name">Proformas with PDF and email</span>
-              </li>
-              <li>
-                <span class="rows__name">Recurring drafts each morning</span>
-              </li>
-              <li>
-                <span class="rows__name">Dashboard, CSV import and export</span>
-              </li>
-              <li>
-                <span class="rows__name">Audit log and admin roles</span>
-              </li>
-            </ul>
-            <p>
-              We confirm the price for your firm by email before you start.{' '}
-              <a class="link" href="#demo">
-                Ask about the price
-              </a>
-            </p>
-          </div>
-          <div class="frame frame--split span-6 start-7 pricing-frame">
-            <picture>
-              <source media="(min-width: 1024px)" srcset={shot('pricing-projects-narrow')} />
-              <Shot name="pricing-projects" alt="The projects table with search, filters, column choice, export and import" />
-            </picture>
-          </div>
+        <div class="faq faq--cols">
+          {QUESTIONS.map(([q, a]) => (
+            <div class="faq__item">
+              <h3>{q}</h3>
+              <p>{a}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>
@@ -655,24 +641,32 @@ function DemoField(p: {
   );
 }
 
+const DEMO_STEPS = [
+  'We write back by hand to agree a time.',
+  "We set up your firm's details and this year's numbering.",
+  'You issue a proforma for one of your own clients, with 13% VAT.',
+] as const;
+
 function Demo(p: { form: DemoFormState }) {
   const notice = p.form.notice;
   return (
-    <section class="section" id="demo" aria-labelledby="demo-h">
+    <section class="section demo-panel" id="demo" aria-labelledby="demo-h">
       <div class="wrap">
-        <div class="grid">
+        <div class="grid fill">
           <div class="span-5 stack-4 demo-copy">
             <h2 id="demo-h">A demo with your own clients and items</h2>
-            <p>
-              Leave your email and we write back by hand to agree a time. We set up your firm's details, then you issue a proforma
-              with 13% VAT and this year's numbering.
-            </p>
-            <div class="frame demo-frame">
-              <Shot name="demo-settings" tall="(max-width: 1023px)" alt="Settings with the firm's name, address and email" />
-            </div>
+            <p class="t-lead">Leave your email and we take it from there.</p>
+            <ol class="demo-steps">
+              {DEMO_STEPS.map((text, i) => (
+                <li>
+                  <span class="step-num">{i + 1}</span>
+                  <span>{text}</span>
+                </li>
+              ))}
+            </ol>
           </div>
           <form
-            class="form span-6 start-7"
+            class="form demo-form span-6 start-7"
             action="/demo"
             method="post"
             data-endpoint="/demo"
@@ -728,24 +722,20 @@ function Demo(p: { form: DemoFormState }) {
   );
 }
 
+/** The close and the footer in one dark rounded panel. */
 function Closing() {
   return (
-    <footer class="footer closing" id="contact" aria-labelledby="close-h">
+    <footer class="footer closing night" id="contact" aria-labelledby="close-h">
       <div class="wrap">
-        <div class="closing__cta close--word">
-          <div class="section-head--split">
-            <div>
-              <h2 id="close-h">Your next proforma, numbered and sent</h2>
-              <p class="t-lead">{PRICE}.</p>
-            </div>
+        <div class="closing__cta">
+          <h2 id="close-h">Your next proforma, numbered and sent.</h2>
+          <div class="closing__act">
+            <p class="t-lead muted">{PRICE}.</p>
             <a class="btn btn--primary" href="#demo">
               {MAIN_ACTION}
               <Arrow />
             </a>
           </div>
-          <p class="close__word" aria-hidden="true">
-            Feather CRM
-          </p>
         </div>
         <FooterLinks home />
       </div>
@@ -755,17 +745,19 @@ function Closing() {
 
 export function LandingPage(p: { form: DemoFormState }) {
   const page = (
-    <html lang="en" data-type="software" data-radius="soft" data-buttons="tonal" data-motion>
+    <html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion>
       <Head title={TITLE} description={DESCRIPTION} home />
       <body>
         <Nav home />
         <main id="top">
           <Hero />
           <Product />
+          <Steps />
           <Nepal />
-          <Features />
-          <Faq />
+          <Trust />
+          <Included />
           <Pricing />
+          <Faq />
           <Demo form={p.form} />
         </main>
         <Closing />
@@ -779,7 +771,7 @@ export function LandingPage(p: { form: DemoFormState }) {
 /** Privacy and terms: a reading page on the same nav and footer, marked as a draft for legal review. */
 export function LegalPage(p: { title: string; description: string; updated: string; children: Child }) {
   const page = (
-    <html lang="en" data-type="software" data-radius="soft" data-buttons="tonal" data-motion>
+    <html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion>
       <Head title={`${p.title} · Feather CRM`} description={p.description} home={false} />
       <body class="legal-page">
         <Nav home={false} />

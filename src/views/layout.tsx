@@ -49,14 +49,18 @@ function isCurrent(path: string, href: string) {
 function NavList(p: { items: readonly NavItem[]; path: string }) {
   return (
     <ul class="nav-links">
-      {p.items.map(([href, label, icon]) => (
-        <li>
-          <a href={href} aria-current={isCurrent(p.path, href) ? 'page' : undefined}>
-            <Icon name={icon} />
-            <span>{label}</span>
-          </a>
-        </li>
-      ))}
+      {p.items.map(([href, label, icon]) => {
+        const current = isCurrent(p.path, href);
+        return (
+          <li>
+            <a href={href} aria-current={current ? 'page' : undefined}>
+              {current && <span class="nav-current" aria-hidden="true"></span>}
+              <Icon name={icon} />
+              <span>{label}</span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -127,8 +131,8 @@ export function Layout(props: { title: string; path: string; user?: User; theme?
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="htmx-config" content={HTMX_CONFIG} />
         <meta name="color-scheme" content={props.theme ?? 'light dark'} />
-        <meta name="theme-color" content="#f4f7f6" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#0e1514" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#f2efe8" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#080d12" media="(prefers-color-scheme: dark)" />
         <title>{`${props.title} · Feather CRM`}</title>
         <link rel="icon" href="/favicon.png" type="image/png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -159,9 +163,11 @@ export function Layout(props: { title: string; path: string; user?: User; theme?
               <ThemeToggle />
             </header>
             <Sidebar path={props.path} user={props.user} />
-            <main id="content" class="content">
-              {props.children}
-            </main>
+            <div class="sheet">
+              <main id="content" class="content">
+                {props.children}
+              </main>
+            </div>
           </div>
         ) : (
           <main id="content" class="bare-main">
@@ -195,12 +201,4 @@ export function isHtmx(c: Context<AppEnv>): boolean {
 /** A partial page for HTMX swaps (no layout). */
 export function fragment(c: Context<AppEnv>, body: Child, status: ContentfulStatusCode = 200) {
   return c.html(html`${body}`, status);
-}
-
-export function Notice(props: { children: Child; kind?: 'ok' | 'error' }) {
-  return (
-    <p class={`notice ${props.kind ?? 'ok'}`} role={props.kind === 'error' ? 'alert' : 'status'}>
-      {props.children}
-    </p>
-  );
 }

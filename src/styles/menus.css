@@ -1,0 +1,162 @@
+/*
+ * Menus (Columns, Export, the audit filters) on <details class="menu">, and the open list of a
+ * <select> where the browser lets us style it. A menu grows from the corner nearest its button
+ * (transform-origin at the trigger), 160ms strong ease-out; closing is instant, as <details> is.
+ */
+
+details.menu {
+  position: relative;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+details.menu[open] > summary {
+  margin: 0;
+  border-color: var(--ink);
+}
+.menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 15rem;
+  padding: 6px;
+  background: var(--paper);
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-lg);
+  transform-origin: top left;
+}
+.menu-end,
+.table-tools .menu-panel {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  details.menu[open] > .menu-panel {
+    transition:
+      opacity var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+  @starting-style {
+    details.menu[open] > .menu-panel {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.96);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  details.menu[open] > .menu-panel {
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+  @starting-style {
+    details.menu[open] > .menu-panel {
+      opacity: 0;
+    }
+  }
+}
+
+.menu-label {
+  margin: 6px 10px 6px;
+  color: var(--muted);
+  font-size: var(--fe-t-label);
+  font-weight: 600;
+  letter-spacing: var(--fe-track-label);
+  text-transform: uppercase;
+}
+.menu-check,
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--fe-ease-hover);
+}
+.menu-check input {
+  margin: 0;
+}
+.menu-check:hover,
+.menu-item:hover:not(:disabled) {
+  background: var(--sand);
+  color: var(--ink);
+}
+.menu-item:disabled {
+  color: var(--muted);
+  cursor: default;
+  opacity: 0.7;
+}
+.menu-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- select: the open list matches the menus (Chrome 135+); other browsers keep their own ---------- */
+
+select {
+  cursor: pointer;
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: flex;
+    align-items: center;
+  }
+  select::picker-icon {
+    display: none;
+  }
+  ::picker(select) {
+    margin-block: 6px;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow:
+      inset 0 0 0 1px var(--line),
+      var(--shadow-lg);
+    max-height: min(22rem, 60vh);
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 38px;
+    padding: 0 0.75rem;
+    border-radius: var(--r-xs);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--accent);
+  }
+  select option:is(:hover, :focus-visible) {
+    background: var(--sand);
+    outline: none;
+  }
+  select option:checked {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+}

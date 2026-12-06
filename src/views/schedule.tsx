@@ -5,6 +5,7 @@ import type { LineValues } from '../domain/invoice-form.ts';
 import { draftDate, FREQUENCY_LABELS, periodEnd } from '../domain/recurring.ts';
 import { ErrorSummary, Field, Select, type FormState } from './form.tsx';
 import { EmptyRow, type Column } from './table.tsx';
+import { StatusPill } from './ui.tsx';
 
 const blankLine: LineValues = {
   description: '',
@@ -205,7 +206,7 @@ export function ScheduleRows(p: { rows: ScheduleWithClient[]; today: string }) {
             <td>{nextPeriodText(s)}</td>
             <td>{nextDraftText(s, p.today)}</td>
             <td>
-              <span class={`status ${s.active ? 'status-active' : 'status-paused'}`}>{s.active ? 'Active' : 'Paused'}</span>
+              <StatusPill tone={s.active ? 'active' : 'paused'}>{s.active ? 'Active' : 'Paused'}</StatusPill>
             </td>
           </tr>
         ))

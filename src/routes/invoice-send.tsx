@@ -13,7 +13,8 @@ import { defaultRecipient, fillTemplate, mailVars, MAIL_PLACEHOLDERS, textToHtml
 import { FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { MailError } from '../ports/index.ts';
 import { emptyForm, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
-import { Notice, render } from '../views/layout.tsx';
+import { render } from '../views/layout.tsx';
+import { Notice, PageHead } from '../views/ui.tsx';
 import type { AppEnv } from './env.ts';
 import { sha256Hex } from './invoice-pdf.ts';
 
@@ -52,20 +53,13 @@ function composePage(c: Ctx, inv: InvoiceWithNames, form: FormState | null, stat
     c,
     `Email ${inv.number ?? 'proforma'}`,
     <>
-      <nav aria-label="breadcrumb">
-        <ul>
-          <li>
-            <a href="/invoices">Proformas</a>
-          </li>
-          <li>
-            <a href={`/invoices/${inv.id}`}>{inv.number ?? 'Draft'}</a>
-          </li>
-          <li>Email</li>
-        </ul>
-      </nav>
-      <h1>
-        Email {inv.number ?? 'proforma'} to {inv.clientName}
-      </h1>
+      <PageHead
+        title={`Email ${inv.number ?? 'proforma'} to ${inv.clientName}`}
+        crumbs={[
+          ['Proformas', '/invoices'],
+          [inv.number ?? 'Draft', `/invoices/${inv.id}`],
+        ]}
+      />
       {notice && <Notice kind="error">{notice}</Notice>}
       {form && <ComposeForm inv={inv} form={form} />}
       {form && (

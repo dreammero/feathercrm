@@ -1,0 +1,350 @@
+/*
+ * The app's semantic tokens (mapped from tokens.css), Pico mapped onto them, and the elements:
+ * type, links, focus and small utilities. Pico supplies element defaults; this layer sets the system.
+ *
+ * Theme: <html data-theme="light|dark"> from the toggle, or no attribute to follow the system. Colours
+ * come from light-dark(), so the color-scheme set here is all a theme needs.
+ * Both selectors weigh (0,2,0), as Pico's own theme rules do; this file loads later, so it wins.
+ */
+
+:root:not([data-theme]),
+:root[data-theme] {
+  color-scheme: light dark;
+
+  --bg: var(--fe-sand);
+  --canvas: var(--fe-canvas);
+  --paper: var(--fe-paper);
+  --surface: var(--fe-paper-hover);
+  --sand: var(--fe-sand);
+  --sand-hover: var(--fe-sand-hover);
+  --ink: var(--fe-ink);
+  --muted: var(--fe-muted);
+  --line: var(--fe-line);
+  --line-strong: var(--fe-line-strong);
+  --accent: var(--fe-teal);
+  --accent-strong: var(--fe-teal-strong);
+  --accent-soft: var(--fe-teal-soft);
+  --action: var(--fe-action);
+  --action-hover: var(--fe-action-hover);
+  --action-ink: var(--fe-action-ink);
+
+  --coral: var(--fe-coral);
+  --coral-ink: var(--fe-coral-ink);
+  --coral-soft: var(--fe-coral-soft);
+  --sun: var(--fe-sun);
+  --sun-ink: var(--fe-sun-ink);
+  --sun-soft: var(--fe-sun-soft);
+  --sky: var(--fe-sky);
+  --sky-ink: var(--fe-sky-ink);
+  --sky-soft: var(--fe-sky-soft);
+  --ok: var(--fe-ok);
+  --ok-bg: var(--fe-ok-soft);
+  --info: var(--fe-sky-ink);
+  --info-bg: var(--fe-sky-soft);
+  --warn: var(--fe-sun-ink);
+  --warn-bg: var(--fe-sun-soft);
+  --danger: var(--fe-danger);
+  --danger-bg: var(--fe-danger-soft);
+  --chart-1: var(--fe-chart-1);
+  --chart-2: var(--fe-chart-2);
+
+  --shadow-sm: var(--fe-shadow-sm);
+  --shadow-md: var(--fe-shadow-md);
+  --shadow-lg: var(--fe-shadow-lg);
+
+  --r-xs: var(--fe-r-xs);
+  --r-sm: var(--fe-r-sm);
+  --r-btn: var(--fe-r-btn);
+  --r-md: var(--fe-r-md);
+  --r-lg: var(--fe-r-lg);
+  --r-xl: var(--fe-r-xl);
+  --r-pill: var(--fe-r-pill);
+
+  --ease-out: var(--fe-ease-out);
+  --ease-in-out: var(--fe-ease-in-out);
+  --ease-drawer: var(--fe-ease-drawer);
+  --dur-press: var(--fe-dur-press);
+  --dur-fast: var(--fe-dur-fast);
+  --dur-base: var(--fe-dur-base);
+  --dur-slow: var(--fe-dur-slow);
+
+  --font: var(--fe-font);
+  --sidebar-w: 264px;
+  --topbar-h: 60px;
+  --control-h: 44px;
+  --sheet-gap: 10px;
+  --sheet-pad: clamp(20px, 3.2vw, 48px);
+  --card-pad: clamp(1.125rem, 2vw, 1.5rem);
+
+  --pico-font-family: var(--font);
+  --pico-font-family-sans-serif: var(--font);
+  --pico-font-size: 100%;
+  --pico-line-height: 1.55;
+  --pico-font-weight: 400;
+  --pico-border-radius: var(--r-sm);
+  --pico-spacing: 1rem;
+  --pico-typography-spacing-vertical: 1rem;
+  --pico-block-spacing-vertical: 1.5rem;
+  --pico-block-spacing-horizontal: 1.5rem;
+  --pico-form-element-spacing-vertical: 0.625rem;
+  --pico-form-element-spacing-horizontal: 0.875rem;
+  --pico-outline-width: 3px;
+  --pico-transition: var(--dur-fast) var(--ease-out);
+  --pico-box-shadow: var(--shadow-lg);
+
+  --pico-background-color: var(--canvas);
+  --pico-color: var(--ink);
+  --pico-h1-color: var(--ink);
+  --pico-h2-color: var(--ink);
+  --pico-h3-color: var(--ink);
+  --pico-h4-color: var(--ink);
+  --pico-text-selection-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  --pico-muted-color: var(--muted);
+  --pico-muted-border-color: var(--line);
+  --pico-border-color: var(--line);
+
+  --pico-primary: var(--accent);
+  --pico-primary-background: var(--action);
+  --pico-primary-border: var(--action);
+  --pico-primary-underline: var(--line-strong);
+  --pico-primary-hover: var(--ink);
+  --pico-primary-hover-background: var(--action-hover);
+  --pico-primary-hover-border: var(--action-hover);
+  --pico-primary-hover-underline: currentColor;
+  --pico-primary-focus: transparent;
+  --pico-primary-inverse: var(--action-ink);
+
+  --pico-secondary: var(--ink);
+  --pico-secondary-background: transparent;
+  --pico-secondary-border: var(--line-strong);
+  --pico-secondary-underline: var(--line-strong);
+  --pico-secondary-hover: var(--ink);
+  --pico-secondary-hover-background: var(--surface);
+  --pico-secondary-hover-border: var(--ink);
+  --pico-secondary-hover-underline: currentColor;
+  --pico-secondary-focus: transparent;
+  --pico-secondary-inverse: var(--ink);
+
+  --pico-contrast: var(--ink);
+  --pico-contrast-background: var(--ink);
+  --pico-contrast-border: var(--ink);
+  --pico-contrast-underline: var(--line-strong);
+  --pico-contrast-hover: var(--ink);
+  --pico-contrast-hover-background: var(--action-hover);
+  --pico-contrast-hover-border: var(--action-hover);
+  --pico-contrast-hover-underline: currentColor;
+  --pico-contrast-focus: transparent;
+  --pico-contrast-inverse: var(--action-ink);
+
+  --pico-card-background-color: var(--paper);
+  --pico-card-border-color: var(--line);
+  --pico-card-box-shadow: none;
+  --pico-card-sectioning-background-color: var(--surface);
+
+  --pico-form-element-background-color: var(--paper);
+  --pico-form-element-selected-background-color: var(--surface);
+  --pico-form-element-border-color: var(--line-strong);
+  --pico-form-element-color: var(--ink);
+  --pico-form-element-placeholder-color: var(--muted);
+  --pico-form-element-active-background-color: var(--paper);
+  --pico-form-element-active-border-color: var(--accent);
+  --pico-form-element-focus-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  --pico-form-element-disabled-opacity: 0.55;
+  --pico-form-element-invalid-border-color: var(--danger);
+  --pico-form-element-invalid-active-border-color: var(--danger);
+  --pico-form-element-invalid-focus-color: color-mix(in srgb, var(--danger) 22%, transparent);
+  --pico-form-label-font-weight: 500;
+  --pico-switch-background-color: var(--line-strong);
+  --pico-switch-checked-background-color: var(--accent);
+  --pico-switch-color: var(--fe-paper);
+  --pico-range-border-color: var(--line);
+
+  --pico-table-border-color: var(--line);
+  --pico-table-row-stripped-background-color: transparent;
+  --pico-code-background-color: var(--sand);
+  --pico-code-color: var(--ink);
+  --pico-ins-color: var(--ok);
+  --pico-del-color: var(--danger);
+  --pico-mark-background-color: var(--accent-soft);
+  --pico-mark-color: var(--ink);
+  --pico-dropdown-background-color: var(--paper);
+  --pico-dropdown-border-color: var(--line);
+  --pico-dropdown-hover-background-color: var(--surface);
+  --pico-accordion-border-color: var(--line);
+  --pico-accordion-close-summary-color: var(--ink);
+  --pico-accordion-open-summary-color: var(--ink);
+  --pico-accordion-active-summary-color: var(--ink);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+@media (pointer: coarse) {
+  :root:not([data-theme]),
+  :root[data-theme] {
+    --control-h: 46px;
+  }
+}
+
+:root {
+  scroll-padding-top: 24px;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: var(--pico-text-selection-color);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- type: weight, size and leading as a set; tracking tightens as size grows ---------- */
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--ink);
+  letter-spacing: var(--fe-track-heading);
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--fe-t-display);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: var(--fe-track-display);
+}
+h2 {
+  font-size: var(--fe-t-h2);
+  font-weight: 600;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
+h3 {
+  font-size: var(--fe-t-h3);
+  font-weight: 600;
+  line-height: 1.3;
+}
+main section:not(.card, .panel) > h2,
+main > form > h2 {
+  margin-top: 2.5rem;
+}
+small {
+  font-size: var(--fe-t-small);
+}
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: var(--fe-t-label);
+  font-weight: 600;
+  letter-spacing: var(--fe-track-label);
+  text-transform: uppercase;
+}
+.num,
+td,
+th,
+.figure-value,
+.facts dd {
+  font-variant-numeric: tabular-nums;
+}
+.icon {
+  flex: none;
+  display: block;
+}
+
+/* ---------- links: the teal ink, an underline that draws on hover ---------- */
+
+main
+  a:not(
+    [role='button'],
+    .figure a,
+    .brand,
+    .row-link,
+    .tool-button,
+    .menu-item,
+    [role='tab'],
+    .segmented a,
+    .card-link,
+    .tag,
+    .timeline-actor,
+    .filter-chip,
+    .crumbs a
+  ) {
+  color: var(--accent);
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor), linear-gradient(var(--line-strong), var(--line-strong));
+  background-size:
+    0 1px,
+    100% 1px;
+  background-position:
+    100% 100%,
+    0 100%;
+  background-repeat: no-repeat;
+  padding-bottom: 1px;
+  transition:
+    background-size var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--fe-ease-hover);
+}
+main
+  a:not(
+    [role='button'],
+    .figure a,
+    .brand,
+    .row-link,
+    .tool-button,
+    .menu-item,
+    [role='tab'],
+    .segmented a,
+    .card-link,
+    .tag,
+    .timeline-actor,
+    .filter-chip,
+    .crumbs a
+  ):is(:hover, :focus-visible) {
+  color: var(--accent-strong);
+  background-size:
+    100% 1px,
+    100% 1px;
+  background-position:
+    0 100%,
+    0 100%;
+}
+.row-link {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.row-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* ---------- utilities ---------- */
+
+code.details {
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pre {
+  white-space: pre-line;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

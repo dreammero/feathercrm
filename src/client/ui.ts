@@ -15,14 +15,22 @@ function showTheme() {
   });
 }
 
-document.addEventListener('click', (e) => {
-  const target = e.target instanceof Element ? e.target : null;
-  if (!target?.closest('[data-theme-toggle]')) return;
-  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function applyTheme(next: 'light' | 'dark') {
   root.dataset.theme = next;
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', next);
   document.cookie = `feather_theme=${next}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
   showTheme();
+}
+
+// The whole page crossfades to the new theme (no abrupt jump in brightness) where View Transitions exist.
+document.addEventListener('click', (e) => {
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target?.closest('[data-theme-toggle]')) return;
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  if (document.startViewTransition && !reducedMotion.matches) document.startViewTransition(() => applyTheme(next));
+  else applyTheme(next);
 });
 systemDark.addEventListener('change', showTheme);
 showTheme();
@@ -57,16 +65,30 @@ document.addEventListener('keydown', (e) => {
 // ---------- tabs (Settings) ----------
 // Each tab links to its panel, so without JavaScript all panels show and the tabs jump to them.
 
+// The selected tab sits on a paper pill (.tabs-indicator) that slides to the next tab; it jumps into
+// place the first time, then moves (.is-moving adds the transition, forms.css).
+
 document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((list) => {
   const tabs = [...list.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
   const panels = tabs.map((t) => document.getElementById(t.getAttribute('aria-controls') ?? '')).filter((p) => p !== null);
+  const indicator = list.appendChild(Object.assign(document.createElement('span'), { className: 'tabs-indicator' }));
+  indicator.setAttribute('aria-hidden', 'true');
 
-  function select(id: string, focus = false) {
+  function placeIndicator(tab: HTMLElement, animate: boolean) {
+    indicator.classList.toggle('is-moving', animate);
+    indicator.style.width = `${tab.offsetWidth}px`;
+    indicator.style.transform = `translateX(${tab.offsetLeft}px)`;
+  }
+
+  function select(id: string, focus = false, animate = true) {
     tabs.forEach((tab) => {
       const on = tab.getAttribute('aria-controls') === id;
       tab.setAttribute('aria-selected', String(on));
       tab.tabIndex = on ? 0 : -1;
-      if (on) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (on) {
+        tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        placeIndicator(tab, animate);
+      }
       if (on && focus) tab.focus();
     });
     panels.forEach((panel) => (panel.hidden = panel.id !== id));
@@ -109,5 +131,7 @@ document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((list) => {
   );
   window.addEventListener('hashchange', () => select(fromLocation()));
   list.classList.add('is-ready');
-  select(fromLocation());
+  select(fromLocation(), false, false);
+  // Fonts change the tabs' widths once they load; the pill follows without animating.
+  void document.fonts.ready.then(() => select(fromLocation(), false, false));
 });

@@ -1,0 +1,314 @@
+/*
+ * Dashboard: the figures row and the monthly chart.
+ * The first figure (what clients owe) is the feature tile on the mesh; the others are quiet sand tiles.
+ * Linked tiles lift 2px on hover. Chart: paired columns per month on one NPR axis, recessive grid.
+ */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0 0 1.5rem;
+}
+.figures > .figure {
+  list-style: none;
+  margin: 0;
+}
+.figure {
+  display: flex;
+}
+.figure,
+.figure > a {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.figure:not(:has(> a)),
+.figure > a {
+  display: flex;
+  flex: 1;
+  min-height: 9.5rem;
+  padding: 1.375rem 1.5rem;
+  background: var(--sand);
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  text-decoration: none;
+}
+.figure > a {
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    background-color var(--dur-fast) var(--fe-ease-hover);
+}
+.figure--feature:not(:has(> a)),
+.figure--feature > a {
+  background: var(--fe-mesh);
+  color: var(--fe-mesh-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.figure-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: auto;
+  padding-bottom: 1rem;
+}
+.figure-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+.figure-label {
+  font-size: var(--fe-t-small);
+  font-weight: 500;
+  color: var(--muted);
+}
+.figure--feature .figure-label,
+.figure--feature .figure-note {
+  color: color-mix(in srgb, var(--fe-mesh-ink) 72%, transparent);
+}
+.figure-value {
+  font-size: clamp(1.75rem, 1.35rem + 0.9vw, 2.375rem);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.figure-note {
+  font-size: var(--fe-t-small);
+  color: var(--muted);
+}
+.figures > .figure:nth-child(2) .figure-icon {
+  color: var(--coral-ink);
+}
+.figures > .figure:nth-child(3) .figure-icon {
+  color: var(--sun-ink);
+}
+.figures > .figure:nth-child(4) .figure-icon {
+  color: var(--sky-ink);
+}
+.figure-alert .figure-value,
+.figure-alert .figure-note {
+  color: var(--coral-ink);
+}
+.figure > a:is(:hover, :focus-visible) {
+  background: var(--sand-hover);
+}
+.figure > a:is(:hover, :focus-visible) .figure-note {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .figure > a:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+}
+@media (max-width: 1199px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 479px) {
+  .figures {
+    grid-template-columns: 1fr;
+  }
+  .figure:not(:has(> a)),
+  .figure > a {
+    min-height: 0;
+  }
+}
+
+/* ---------- chart ---------- */
+
+.chart-card {
+  margin-block: 0 1.5rem;
+}
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.chart-head h2 {
+  margin: 0 0 0.25rem;
+  font-size: var(--fe-t-h3);
+}
+.chart-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fe-t-small);
+}
+.legend {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fe-t-small);
+  color: var(--ink);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  list-style: none;
+}
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 4px;
+  flex: none;
+}
+.swatch-issued {
+  background: var(--chart-1);
+}
+.swatch-paid {
+  background: var(--chart-2);
+}
+.chart-plot {
+  position: relative;
+}
+.chart-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart-plot .tick line {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart-plot .baseline {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart-plot text {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-plot .axis-year {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.chart-plot .bar-issued {
+  fill: var(--chart-1);
+}
+.chart-plot .bar-paid {
+  fill: var(--chart-2);
+}
+.chart-plot .hit {
+  fill: transparent;
+  transition: fill var(--dur-fast) var(--fe-ease-hover);
+}
+.chart-plot .month {
+  outline: none;
+  cursor: default;
+}
+.chart-plot .month.is-active .hit,
+.chart-plot .month:focus-visible .hit {
+  fill: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.chart-plot .month:focus-visible .hit {
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.chart-plot .month.is-active .axis-label {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.chart-tip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.3rem;
+  min-width: 11rem;
+  padding: 0.625rem 0.75rem;
+  background: var(--paper);
+  border-radius: var(--r-sm);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-lg);
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+.chart-tip[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart-tip:not([hidden]) {
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+  @starting-style {
+    .chart-tip:not([hidden]) {
+      opacity: 0;
+    }
+  }
+}
+.chart-tip strong {
+  font-weight: 650;
+}
+.tip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+}
+.tip-row b {
+  margin-left: auto;
+  padding-left: 1rem;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.chart-empty {
+  position: absolute;
+  inset: 0 0 15% 6%;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.chart-table {
+  margin: 0.75rem 0 0;
+  border: 0;
+}
+.chart-table summary {
+  font-size: var(--fe-t-small);
+  color: var(--muted);
+}
+.chart-table table {
+  margin: 0.5rem 0 0;
+}
+@media (max-width: 640px) {
+  .chart-plot {
+    overflow-x: auto;
+  }
+  .chart-plot svg {
+    min-width: 680px;
+  }
+  .chart-plot text {
+    font-size: 16px;
+  }
+  .chart-plot .axis-year {
+    font-size: 14px;
+  }
+}

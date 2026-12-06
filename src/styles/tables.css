@@ -1,0 +1,335 @@
+/*
+ * List tables (src/views/table.tsx): a toolbar over a rounded paper card holding the table, and a
+ * footer with the count and pages. Rows tint on hover; figures are tabular and right-aligned.
+ */
+
+.table-card {
+  margin-bottom: 2rem;
+}
+.table-toolbar,
+.table-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 1rem;
+}
+.table-title > * {
+  margin: 0;
+}
+.table-title h2 {
+  font-size: var(--fe-t-h2);
+}
+
+:root .table-search {
+  display: block;
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 22rem;
+  margin: 0;
+  border-radius: var(--r-btn);
+  box-shadow: none;
+}
+:root .table-search > .icon {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+:root .table-search input[type='search'] {
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  padding-left: 42px;
+  border-radius: var(--r-btn);
+  background-image: none;
+}
+.table-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+.toolbar-select {
+  margin: 0;
+}
+:root .toolbar-select select {
+  width: auto;
+  max-width: 14rem;
+  height: var(--control-h);
+  margin: 0;
+  padding-block: 0;
+  border-radius: var(--r-btn);
+  font-size: 0.9375rem;
+}
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* ---------- the card ---------- */
+
+.table-scroll,
+.overflow-auto {
+  position: relative;
+  overflow-x: auto;
+  background: var(--paper);
+  border-radius: var(--r-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+  margin-bottom: 1.5rem;
+  --pico-background-color: var(--paper);
+}
+.table-card .table-scroll {
+  margin-bottom: 0;
+}
+:is(.table-scroll, .overflow-auto) > table {
+  margin: 0;
+}
+table {
+  font-size: 0.9375rem;
+}
+th,
+td {
+  padding: 0.875rem 1rem;
+  border-bottom-color: var(--line);
+  background: transparent;
+}
+:is(th, td):first-child {
+  padding-left: 1.25rem;
+}
+:is(th, td):last-child {
+  padding-right: 1.25rem;
+}
+thead th,
+tfoot th {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+thead th {
+  border-bottom-width: 1px;
+  background: color-mix(in srgb, var(--sand) 55%, var(--paper));
+}
+:root :is(td, th).col-hidden {
+  display: none;
+}
+th.select,
+td.select {
+  width: 52px;
+  padding-right: 0;
+}
+:is(th, td).select input {
+  margin: 0;
+}
+:root input[type='checkbox']:not([role='switch']) {
+  border-radius: 6px;
+}
+
+/* sortable headers */
+.sort {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  border-radius: var(--r-xs);
+  transition: color var(--dur-fast) var(--fe-ease-hover);
+}
+.sort .icon {
+  opacity: 0.45;
+  transition:
+    opacity var(--dur-fast) var(--fe-ease-hover),
+    transform var(--dur-base) var(--ease-out);
+}
+.sort:hover {
+  color: var(--ink);
+}
+.sort:hover .icon,
+[aria-sort] .sort .icon {
+  opacity: 1;
+}
+[aria-sort] .sort {
+  color: var(--ink);
+}
+[aria-sort='descending'] .sort .icon {
+  transform: scaleY(-1);
+}
+.sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+th.num .sort {
+  flex-direction: row-reverse;
+}
+
+tfoot th {
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+tfoot :is(th, td) {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+tfoot th.num:last-child {
+  font-weight: 650;
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+tbody tr > * {
+  transition: background-color var(--dur-fast) var(--fe-ease-hover);
+}
+tbody tr:not(.empty-row, .no-match):hover > * {
+  background-color: var(--surface);
+}
+tbody tr.is-selected > * {
+  background-color: var(--accent-soft);
+}
+.empty-row td,
+.no-match td {
+  padding-block: 3rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- footer: count, page size, pages ---------- */
+
+.table-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1rem;
+}
+.table-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.table-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+.page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+:root .page-size select {
+  width: auto;
+  height: 36px;
+  margin: 0;
+  padding: 0 2rem 0 0.625rem;
+  font-size: 0.875rem;
+  background-position: center right 0.5rem;
+}
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.page {
+  all: unset;
+  white-space: nowrap;
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: var(--r-sm);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--fe-ease-hover),
+    transform var(--dur-press) var(--ease-out);
+}
+.page:hover:not(:disabled, .is-current) {
+  background: var(--sand);
+}
+.page:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+.page.is-current {
+  background: var(--action);
+  color: var(--action-ink);
+}
+.page:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.page-gap {
+  min-width: 20px;
+  color: var(--muted);
+  text-align: center;
+}
+@media (pointer: coarse) {
+  .page {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- cells ---------- */
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.row-actions {
+  white-space: nowrap;
+}
+.row-actions form {
+  display: inline;
+  margin: 0 0 0 0.75rem;
+}
+table.totals {
+  max-width: 28rem;
+  margin-left: auto;
+}
+table.totals td {
+  text-align: right;
+}
+table.totals tr:last-child > * {
+  font-weight: 650;
+  border-top: 1px solid var(--line-strong);
+}
+
+@media (max-width: 719px) {
+  .table-scroll :is(td, th) {
+    white-space: nowrap;
+  }
+  .table-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .table-tools {
+    margin-left: 0;
+  }
+  .table-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .table-pages {
+    justify-content: space-between;
+  }
+}

@@ -9,7 +9,8 @@ import { changedFields, FormReader, formValues, type FormValues } from '../domai
 import { Checkbox, emptyForm, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
-import { DataTable, EmptyRow, PageHead, SelectCell } from '../views/table.tsx';
+import { PageHead, StatusPill } from '../views/ui.tsx';
+import { DataTable, EmptyRow, SelectCell } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 import { ProjectTable } from './projects.tsx';
 
@@ -77,11 +78,7 @@ function ClientRows(p: { rows: Client[] }) {
             <td>{c.phone ?? ''}</td>
             <td>{c.panVat ?? ''}</td>
             <td>
-              {c.archivedAt ? (
-                <span class="status status-cancelled">Archived</span>
-              ) : (
-                <span class="status status-active">Active</span>
-              )}
+              {c.archivedAt ? <StatusPill tone="cancelled">Archived</StatusPill> : <StatusPill tone="active">Active</StatusPill>}
             </td>
           </tr>
         ))
@@ -284,32 +281,21 @@ function ClientDetail(p: { client: Client; contacts: ContactsProps; projects: Pr
   const c = p.client;
   return (
     <>
-      <nav aria-label="breadcrumb">
-        <ul>
-          <li>
-            <a href="/clients">Clients</a>
-          </li>
-          <li>{c.name}</li>
-        </ul>
-      </nav>
-      <hgroup class="page-head">
-        <h1>{c.name}</h1>
-        <div class="actions">
-          {!c.archivedAt && (
-            <a href={`/invoices/new?client=${c.id}`} role="button">
-              New proforma
-            </a>
-          )}
-          <a href={`/clients/${c.id}/edit`} role="button" class="secondary">
-            Edit
+      <PageHead title={c.name} crumbs={[['Clients', '/clients']]}>
+        {!c.archivedAt && (
+          <a href={`/invoices/new?client=${c.id}`} role="button">
+            New proforma
           </a>
-          <form method="post" action={`/clients/${c.id}/${c.archivedAt ? 'unarchive' : 'archive'}`}>
-            <button type="submit" class="secondary outline">
-              {c.archivedAt ? 'Unarchive' : 'Archive'}
-            </button>
-          </form>
-        </div>
-      </hgroup>
+        )}
+        <a href={`/clients/${c.id}/edit`} role="button" class="secondary">
+          Edit
+        </a>
+        <form method="post" action={`/clients/${c.id}/${c.archivedAt ? 'unarchive' : 'archive'}`}>
+          <button type="submit" class="secondary outline">
+            {c.archivedAt ? 'Unarchive' : 'Archive'}
+          </button>
+        </form>
+      </PageHead>
       {c.archivedAt && (
         <p class="notice error">This client is archived: it is hidden from lists and cannot be picked for new work.</p>
       )}
@@ -398,7 +384,7 @@ export const clientRoutes = new Hono<AppEnv>()
       c,
       'New client',
       <>
-        <h1>New client</h1>
+        <PageHead title="New client" crumbs={[['Clients', '/clients']]} />
         <ClientForm form={emptyForm()} action="/clients" submit="Create client" cancel="/clients" />
       </>,
     ),
@@ -410,7 +396,7 @@ export const clientRoutes = new Hono<AppEnv>()
     if (!data) {
       const body = (
         <>
-          <h1>New client</h1>
+          <PageHead title="New client" crumbs={[['Clients', '/clients']]} />
           <ClientForm form={form} action="/clients" submit="Create client" cancel="/clients" />
         </>
       );
@@ -436,7 +422,13 @@ export const clientRoutes = new Hono<AppEnv>()
       c,
       `Edit ${client.name}`,
       <>
-        <h1>Edit client</h1>
+        <PageHead
+          title="Edit client"
+          crumbs={[
+            ['Clients', '/clients'],
+            [client.name, `/clients/${client.id}`],
+          ]}
+        />
         <ClientForm
           form={emptyForm(clientToForm(client))}
           action={`/clients/${client.id}`}
@@ -454,7 +446,13 @@ export const clientRoutes = new Hono<AppEnv>()
     if (!data) {
       const body = (
         <>
-          <h1>Edit client</h1>
+          <PageHead
+            title="Edit client"
+            crumbs={[
+              ['Clients', '/clients'],
+              [client.name, `/clients/${client.id}`],
+            ]}
+          />
           <ClientForm form={form} action={`/clients/${client.id}`} submit="Save client" cancel={`/clients/${client.id}`} />
         </>
       );

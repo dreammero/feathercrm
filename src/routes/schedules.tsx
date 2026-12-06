@@ -17,10 +17,11 @@ import { parseScheduleForm, type ScheduleData } from '../domain/schedule-form.ts
 import { formValues, type FieldErrors, type FormValues } from '../domain/validate.ts';
 import { emptyForm, type FormState } from '../views/form.tsx';
 import { InvoiceRows } from '../views/invoice.tsx';
-import { Notice, render } from '../views/layout.tsx';
+import { render } from '../views/layout.tsx';
+import { Notice, PageHead, StatusPill } from '../views/ui.tsx';
 import { nextDraftText, nextPeriodText, SCHEDULE_COLUMNS, ScheduleForm, ScheduleRows } from '../views/schedule.tsx';
 import { Icon } from '../views/icons.tsx';
-import { DataTable, PageHead } from '../views/table.tsx';
+import { DataTable } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 
 type Ctx = Context<AppEnv>;
@@ -99,15 +100,7 @@ async function newPage(c: Ctx, form: FormState, lines: LineValues[], status: 200
     c,
     'New recurring schedule',
     <>
-      <nav aria-label="breadcrumb">
-        <ul>
-          <li>
-            <a href="/schedules">Recurring</a>
-          </li>
-          <li>New</li>
-        </ul>
-      </nav>
-      <h1>New recurring schedule</h1>
+      <PageHead title="New recurring schedule" crumbs={[['Recurring', '/schedules']]} />
       <ScheduleForm action="/schedules" form={form} lines={lines} {...options} submit="Create schedule" />
     </>,
     status,
@@ -129,34 +122,24 @@ async function detailPage(
     c,
     `${s.name} · ${s.clientName}`,
     <>
-      <nav aria-label="breadcrumb">
-        <ul>
-          <li>
-            <a href="/schedules">Recurring</a>
-          </li>
-          <li>{s.name}</li>
-        </ul>
-      </nav>
-      <hgroup class="page-head">
-        <h1>
-          {s.name}{' '}
-          <span class={`status ${s.active ? 'status-issued' : 'status-cancelled'}`}>{s.active ? 'Active' : 'Paused'}</span>
-        </h1>
-        <div class="actions">
-          <form
-            method="post"
-            action={`/schedules/${s.id}/run`}
-            data-confirm="Create the draft for the next period now? The schedule then moves on to the period after."
-          >
-            <button type="submit">Create next draft now</button>
-          </form>
-          <form method="post" action={`/schedules/${s.id}/toggle`}>
-            <button type="submit" class="secondary outline">
-              {s.active ? 'Pause' : 'Resume'}
-            </button>
-          </form>
-        </div>
-      </hgroup>
+      <PageHead
+        title={s.name}
+        crumbs={[['Recurring', '/schedules']]}
+        status={<StatusPill tone={s.active ? 'issued' : 'cancelled'}>{s.active ? 'Active' : 'Paused'}</StatusPill>}
+      >
+        <form
+          method="post"
+          action={`/schedules/${s.id}/run`}
+          data-confirm="Create the draft for the next period now? The schedule then moves on to the period after."
+        >
+          <button type="submit">Create next draft now</button>
+        </form>
+        <form method="post" action={`/schedules/${s.id}/toggle`}>
+          <button type="submit" class="secondary outline">
+            {s.active ? 'Pause' : 'Resume'}
+          </button>
+        </form>
+      </PageHead>
       {opts.notice && <Notice kind="error">{opts.notice}</Notice>}
       {s.clientArchived && <Notice kind="error">The client is archived: no drafts are created until it is restored.</Notice>}
       <dl class="facts">

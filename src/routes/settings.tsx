@@ -9,8 +9,8 @@ import { fyOf, isFyLabel } from '../domain/fy.ts';
 import { parseNumberFormat } from '../domain/numbering.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { Checkbox, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
-import { Notice, render } from '../views/layout.tsx';
-import { PageHead } from '../views/table.tsx';
+import { render } from '../views/layout.tsx';
+import { Notice, PageHead } from '../views/ui.tsx';
 import type { AppEnv } from './env.ts';
 
 type SettingsRow = typeof settings.$inferSelect;
@@ -179,7 +179,7 @@ const TABS = [
 type TabId = (typeof TABS)[number][0];
 
 /** A section of the settings page. Without JavaScript all panels show one after another. */
-function Panel(p: { id: TabId; title: string; intro?: string; children: unknown; save?: boolean }) {
+function TabPanel(p: { id: TabId; title: string; intro?: string; children: unknown; save?: boolean }) {
   return (
     <section id={p.id} role="tabpanel" aria-labelledby={`${p.id}-tab`} class="tab-panel card">
       <header class="card-head">
@@ -213,7 +213,7 @@ function SettingsPage(p: PageProps) {
       </div>
       <form method="post" action="/settings" class="tab-panels">
         <ErrorSummary form={form} />
-        <Panel id="company" title="Company" intro="Printed in the header of every proforma." save>
+        <TabPanel id="company" title="Company" intro="Printed in the header of every proforma." save>
           <div class="grid">
             <Field form={form} name="company_name" label="Company name" required />
             <Field form={form} name="registration_no" label="Registration no." />
@@ -232,8 +232,8 @@ function SettingsPage(p: PageProps) {
             <Field form={form} name="website" label="Website" />
           </div>
           <Field form={form} name="brand_color" label="Brand colour" hint="Table header colour on the proforma, e.g. #B57EDC." />
-        </Panel>
-        <Panel id="bank" title="Bank account" intro="Printed on every proforma, beside the payment QR." save>
+        </TabPanel>
+        <TabPanel id="bank" title="Bank account" intro="Printed on every proforma, beside the payment QR." save>
           <div class="grid">
             <Field form={form} name="bank_name" label="Bank name" />
             <Field form={form} name="bank_branch" label="Branch" />
@@ -242,8 +242,8 @@ function SettingsPage(p: PageProps) {
             <Field form={form} name="bank_account_holder" label="Account holder" />
             <Field form={form} name="bank_account_number" label="Account number" />
           </div>
-        </Panel>
-        <Panel id="proformas" title="Proformas" intro="Defaults for new proformas." save>
+        </TabPanel>
+        <TabPanel id="proformas" title="Proformas" intro="Defaults for new proformas." save>
           <div class="grid">
             <Field
               form={form}
@@ -267,8 +267,8 @@ function SettingsPage(p: PageProps) {
             ]}
           />
           <Checkbox form={form} name="indian_grouping" label="Indian digit grouping (1,25,000.00)" />
-        </Panel>
-        <Panel id="email" title="Email" intro="How proformas and recurring drafts are emailed." save>
+        </TabPanel>
+        <TabPanel id="email" title="Email" intro="How proformas and recurring drafts are emailed." save>
           <div class="grid">
             <Field
               form={form}
@@ -299,18 +299,18 @@ function SettingsPage(p: PageProps) {
             />
             <Field form={form} name="default_lead_days" label="Recurring lead time (days)" type="number" required />
           </div>
-        </Panel>
+        </TabPanel>
       </form>
 
-      <Panel id="images" title="Images on the proforma" intro="PNG or JPEG, at most 1 MB each.">
+      <TabPanel id="images" title="Images on the proforma" intro="PNG or JPEG, at most 1 MB each.">
         <div class="image-grid">
           {(Object.keys(IMAGES) as ImageName[]).map((name) => (
             <ImageUpload name={name} stored={!!p.row[IMAGES[name].column]} version={p.row.updatedAt} error={p.imageError} />
           ))}
         </div>
-      </Panel>
+      </TabPanel>
 
-      <Panel id="counters" title="Proforma numbering" intro="The next number of each fiscal year. Numbers are never reused.">
+      <TabPanel id="counters" title="Proforma numbering" intro="The next number of each fiscal year. Numbers are never reused.">
         <div class="overflow-auto">
           <table>
             <thead>
@@ -346,7 +346,7 @@ function SettingsPage(p: PageProps) {
             Set next number
           </button>
         </form>
-      </Panel>
+      </TabPanel>
     </>
   );
 }

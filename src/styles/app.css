@@ -1,0 +1,18 @@
+/*
+ * Feather CRM interface: the entry that pnpm build:client bundles into public/app.css.
+ * Pico.css (loaded first) supplies element defaults; these files set the one system on top of the
+ * shared tokens. DESIGN.md describes the system; each file's header says what it owns.
+ */
+
+@import './tokens.css';
+@import './base.css';
+@import './shell.css';
+@import './buttons.css';
+@import './page.css';
+@import './forms.css';
+@import './menus.css';
+@import './tables.css';
+@import './dashboard.css';
+@import './audit.css';
+@import './proforma.css';
+@import './motion.css';

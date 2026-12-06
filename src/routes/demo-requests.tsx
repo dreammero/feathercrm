@@ -5,7 +5,8 @@ import { auditEntry } from '../audit.ts';
 import { demoRequests } from '../db/schema.ts';
 import { formatTimestampNpt } from '../domain/clock.ts';
 import { render } from '../views/layout.tsx';
-import { DataTable, EmptyRow, PageHead } from '../views/table.tsx';
+import { PageHead, StatusPill } from '../views/ui.tsx';
+import { DataTable, EmptyRow } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 
 const PAGE = 500;
@@ -64,11 +65,11 @@ export const demoRequestRoutes = new Hono<AppEnv>()
                     <td class="wrap-cell">{r.message ?? ''}</td>
                     <td>
                       {r.contactedAt ? (
-                        <span class="status status-paid" title={`${formatTimestampNpt(r.contactedAt)} by ${r.contactedBy ?? ''}`}>
+                        <StatusPill tone="paid" title={`${formatTimestampNpt(r.contactedAt)} by ${r.contactedBy ?? ''}`}>
                           Contacted
-                        </span>
+                        </StatusPill>
                       ) : (
-                        <span class="status status-issued">New</span>
+                        <StatusPill tone="issued">New</StatusPill>
                       )}
                     </td>
                     <td>

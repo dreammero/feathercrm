@@ -1,0 +1,376 @@
+/*
+ * Page parts shared by every screen: the page head (breadcrumbs, title, line, actions), cards and
+ * panels, fact lists, notices, status pills and tags. Cards are paper on the canvas sheet; quiet tiles
+ * are sand. No card has both a border and a heavy shadow: a hairline plus a soft drop.
+ */
+
+/* ---------- page head ---------- */
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem 1.5rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.page-title {
+  min-width: 0;
+}
+.page-head h1,
+.page-title > h1 {
+  margin: 0;
+}
+.page-head h1 .status {
+  margin-left: 0.5rem;
+  vertical-align: 0.35em;
+}
+.page-sub {
+  margin: 0.625rem 0 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.content > h1:first-child {
+  margin-bottom: 1.75rem;
+}
+
+/* breadcrumbs: the trail back, set as the eyebrow over the title */
+.crumbs {
+  margin: 0 0 0.75rem;
+}
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fe-t-small);
+  color: var(--muted);
+}
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* a chevron after every step: the title under the trail is where it leads */
+.crumbs li::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: 0.125rem;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.5;
+}
+.crumbs a {
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--fe-ease-hover);
+}
+.crumbs a:hover {
+  color: var(--ink);
+}
+.crumbs [aria-current='page'] {
+  color: var(--ink);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40ch;
+}
+
+/* ---------- cards and panels ---------- */
+
+article,
+.card,
+.panel {
+  background: var(--paper);
+  border: 0;
+  border-radius: var(--r-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+  padding: var(--card-pad);
+  margin-bottom: 1.5rem;
+}
+article > header,
+article > footer {
+  margin-inline: calc(-1 * var(--card-pad));
+  padding-inline: var(--card-pad);
+  background: var(--surface);
+}
+article > header {
+  margin-top: calc(-1 * var(--card-pad));
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+article > footer {
+  margin-bottom: calc(-1 * var(--card-pad));
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+.card-head {
+  margin-bottom: 1.25rem;
+}
+.card-head h2 {
+  margin: 0;
+}
+.card-head p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.card-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.card > :last-child,
+.panel > :last-child,
+article > :last-child {
+  margin-bottom: 0;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.panel-head h2,
+.panel > h2 {
+  margin: 0;
+  font-size: var(--fe-t-h3);
+}
+.panel > h2 {
+  margin-bottom: 0.75rem;
+}
+.panel-head a {
+  font-size: var(--fe-t-small);
+  white-space: nowrap;
+}
+.panel ul {
+  padding-left: 0;
+  margin-bottom: 0;
+}
+.panel li {
+  list-style: none;
+  padding: 0.8125rem 0;
+  border-top: 1px solid var(--line);
+}
+.panel li:first-child {
+  border-top: 0;
+  padding-top: 0.25rem;
+}
+.panel li small {
+  color: var(--muted);
+}
+.panel-empty {
+  margin: 0;
+  padding: 1.5rem 0 0.5rem;
+  color: var(--muted);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+.split > * {
+  margin-bottom: 0;
+}
+
+/* ---------- facts (a record's details) ---------- */
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.75rem 2rem;
+}
+.facts dt {
+  color: var(--muted);
+  font-size: var(--fe-t-small);
+  font-weight: 500;
+  padding-top: 0.125rem;
+}
+.facts dd {
+  margin: 0;
+}
+.content > dl.facts {
+  background: var(--paper);
+  border-radius: var(--r-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+  padding: var(--card-pad);
+  margin-bottom: 1.5rem;
+}
+@media (max-width: 719px) {
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+  }
+  .facts dd {
+    margin-bottom: 0.75rem;
+  }
+}
+
+/* ---------- notices ---------- */
+
+.notice {
+  padding: 0.9375rem 1.125rem;
+  border-radius: var(--r-md);
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.notice.error {
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent);
+}
+.notice > :last-child {
+  margin-bottom: 0;
+}
+.notice ul {
+  margin-bottom: 0.5rem;
+}
+.notice li {
+  font-size: 0.9375rem;
+}
+.field-error {
+  color: var(--danger);
+}
+
+/* ---------- status pills ---------- */
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+  padding: 0.125rem 0.625rem 0.125rem 0.5rem;
+  border-radius: var(--r-pill);
+  vertical-align: 0.2em;
+  white-space: nowrap;
+  background: var(--sand);
+  color: var(--muted);
+}
+.status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+td .status {
+  vertical-align: middle;
+}
+.status-issued,
+.status-done {
+  background: var(--info-bg);
+  color: var(--info);
+}
+.status-sent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.status-paid,
+.status-converted,
+.status-active {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.status-lead {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.status-cancelled {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* ---------- tags (audit) ---------- */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) var(--fe-ease-hover),
+    color var(--dur-fast) var(--fe-ease-hover);
+}
+.tag:hover {
+  background: var(--sand);
+  color: var(--ink);
+}
+.tag-ok {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  color: var(--ok);
+}
+.tag-info {
+  border-color: color-mix(in srgb, var(--sky-ink) 45%, transparent);
+  color: var(--sky-ink);
+}
+.tag-warn {
+  border-color: color-mix(in srgb, var(--sun-ink) 45%, transparent);
+  color: var(--sun-ink);
+}
+.tag-danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+}
+
+/* ---------- sign-in card ---------- */
+
+.sign-in {
+  width: min(28rem, 100%);
+  margin: 0;
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+  border-radius: var(--r-xl);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-lg);
+}
+.sign-in h1 {
+  font-size: 1.75rem;
+  margin-bottom: 0.75rem;
+}
+.sign-in form {
+  margin-bottom: 0;
+}
+.sign-in [type='submit'],
+.sign-in [role='button'] {
+  width: 100%;
+}

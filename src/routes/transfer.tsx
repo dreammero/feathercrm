@@ -17,6 +17,7 @@ import { render } from '../views/layout.tsx';
 import { parseClient } from './clients.tsx';
 import type { AppEnv } from './env.ts';
 import { STATUS_LABELS as PROJECT_STATUS_LABELS } from './projects.tsx';
+import { PageHead } from '../views/ui.tsx';
 
 type Ctx = Context<AppEnv>;
 
@@ -93,26 +94,16 @@ function ImportPage(p: ImportProps) {
   const title = `Import ${nouns}`;
   return (
     <>
-      <nav aria-label="breadcrumb">
-        <ul>
-          <li>
-            <a href={p.list}>{p.noun === 'client' ? 'Clients' : 'Projects'}</a>
-          </li>
-          <li>Import</li>
-        </ul>
-      </nav>
-      <hgroup class="page-head">
-        <div>
-          <h1>{title}</h1>
-          <p class="page-sub">
-            A CSV file with a header row, at most {MAX_IMPORT_ROWS} rows and 256 KB. Nothing is imported until every row is valid.
-          </p>
-        </div>
+      <PageHead
+        title={title}
+        crumbs={[[p.noun === 'client' ? 'Clients' : 'Projects', p.list]]}
+        sub={`A CSV file with a header row, at most ${MAX_IMPORT_ROWS} rows and 256 KB. Nothing is imported until every row is valid.`}
+      >
         <a href={`${p.list}/export.csv`} role="button" class="secondary outline" download>
           <Icon name="download" />
           Export all {nouns}
         </a>
-      </hgroup>
+      </PageHead>
       {p.outcome && <ImportOutcome noun={p.noun} list={p.list} outcome={p.outcome} />}
       {p.errors && (
         <div class="notice error" role="alert">

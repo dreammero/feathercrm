@@ -195,16 +195,3 @@ export function ToolbarSelect(p: {
     </label>
   );
 }
-
-/** Page title with a short line under it and the page's main actions on the right. */
-export function PageHead(p: { title: Child; sub?: Child; children?: Child }) {
-  return (
-    <div class="page-head">
-      <div class="page-title">
-        <h1>{p.title}</h1>
-        {p.sub && <p class="page-sub">{p.sub}</p>}
-      </div>
-      {p.children && <div class="actions">{p.children}</div>}
-    </div>
-  );
-}

@@ -5,7 +5,7 @@ import { ENTITY_LABELS, describeEntry, relativeTime, type EntityHue } from '../d
 import { formatTimestampNpt } from '../domain/clock.ts';
 import { Icon, type IconName } from '../views/icons.tsx';
 import { render } from '../views/layout.tsx';
-import { PageHead } from '../views/table.tsx';
+import { PageHead } from '../views/ui.tsx';
 import type { AppEnv } from './env.ts';
 
 const PAGE = 50;

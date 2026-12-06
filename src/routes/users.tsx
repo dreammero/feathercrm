@@ -9,8 +9,9 @@ import { formatDateShort } from '../domain/format.ts';
 import { ulid } from '../domain/ids.ts';
 import { FormReader, formValues } from '../domain/validate.ts';
 import { emptyForm, ErrorSummary, Field, Select, type FormState } from '../views/form.tsx';
-import { Notice, render } from '../views/layout.tsx';
-import { DataTable, EmptyRow, PageHead } from '../views/table.tsx';
+import { render } from '../views/layout.tsx';
+import { Notice, PageHead, StatusPill } from '../views/ui.tsx';
+import { DataTable, EmptyRow } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 
 const ROLE_LABELS = { admin: 'Admin', member: 'Member' } as const;
@@ -78,9 +79,9 @@ async function usersPage(
                   <td>{ROLE_LABELS[u.role]}</td>
                   <td>
                     {u.active ? (
-                      <span class="status status-active">Active</span>
+                      <StatusPill tone="active">Active</StatusPill>
                     ) : (
-                      <span class="status status-cancelled">Deactivated</span>
+                      <StatusPill tone="cancelled">Deactivated</StatusPill>
                     )}
                   </td>
                   <td data-value={u.lastSignInAt ?? ''}>

@@ -1,0 +1,323 @@
+/*
+ * The shell: the sidebar sits on the sand ground and the page is a rounded canvas sheet inset from the
+ * window edges. Under 1024px the sidebar becomes a drawer and a translucent top bar holds the menu.
+ * The current nav item carries .nav-current, a paper pill that slides between pages (motion.css).
+ */
+
+.shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.sheet {
+  min-width: 0;
+  background: var(--canvas);
+}
+.content {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: clamp(24px, 3.2vw, 44px) var(--sheet-pad) 4.5rem;
+}
+
+/* ---------- brand ---------- */
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex: none;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.brand:hover {
+  color: var(--ink);
+}
+.brand-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: var(--fe-mark-tile);
+  box-shadow:
+    inset 0 0 0 1px rgb(11 29 44 / 0.08),
+    var(--shadow-sm);
+}
+.brand-tile img {
+  width: 26px;
+  height: 26px;
+}
+.brand-name span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ---------- sidebar ---------- */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 18px 14px 14px;
+  overflow-y: auto;
+  background: transparent;
+}
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 6px;
+}
+.sidebar nav {
+  flex: 1;
+}
+.nav-group {
+  margin: 1.5rem 0 0.5rem;
+  padding-inline: 12px;
+  color: var(--muted);
+  font-size: var(--fe-t-label);
+  font-weight: 600;
+  letter-spacing: var(--fe-track-label);
+  text-transform: uppercase;
+}
+.sidebar nav .nav-group:first-child {
+  margin-top: 0.75rem;
+}
+.sidebar .nav-links {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+}
+.sidebar .nav-links li {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sidebar .nav-links a {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) var(--fe-ease-hover),
+    color var(--dur-fast) var(--fe-ease-hover);
+}
+.sidebar .nav-links a:hover {
+  background: var(--sand-hover);
+  color: var(--ink);
+}
+.sidebar .nav-links a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.sidebar .nav-links a[aria-current='page']:hover {
+  background: transparent;
+}
+.sidebar .nav-links a[aria-current='page'] .icon {
+  color: var(--accent);
+}
+.nav-current {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--paper);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-md);
+}
+
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--paper) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.sidebar-foot form {
+  margin: 0;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--fe-mesh);
+  color: var(--fe-mesh-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.me {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.3;
+}
+.me strong,
+.me small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.me strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.me small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* ---------- top bar (under 1024px) ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--topbar-h);
+  padding: 0 clamp(10px, 3vw, 24px);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+.topbar .brand {
+  margin-right: auto;
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  }
+  .topbar {
+    display: none;
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+  }
+  .sidebar-close {
+    display: none !important;
+  }
+  .sheet {
+    margin: var(--sheet-gap) var(--sheet-gap) var(--sheet-gap) 0;
+    min-height: calc(100dvh - 2 * var(--sheet-gap));
+    border-radius: var(--r-xl);
+    box-shadow:
+      inset 0 0 0 1px var(--line),
+      var(--shadow-sm);
+  }
+}
+@media (max-width: 1023px) {
+  .sheet {
+    margin: 0 8px 8px;
+    min-height: calc(100dvh - var(--topbar-h) - 8px);
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .sidebar {
+    position: fixed;
+    inset: 8px auto 8px 8px;
+    z-index: 50;
+    width: min(300px, 84vw);
+    border-radius: var(--r-lg);
+    background: var(--bg);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(calc(-100% - 16px));
+    visibility: hidden;
+    transition:
+      transform var(--dur-slow) var(--ease-drawer),
+      visibility 0s linear var(--dur-slow);
+  }
+  .menu-open .sidebar,
+  .sidebar:target {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--dur-slow) var(--ease-drawer);
+  }
+  /* the scrim dims the page while the drawer is open */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgb(4 12 18 / 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-slow) var(--ease-out);
+  }
+  body.menu-open::after {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body.menu-open {
+    overflow: hidden;
+  }
+}
+
+/* ---------- signed-out pages: sign-in, the link pages ---------- */
+
+/* soft light from above, the mesh's teal and sky, fading into the sand */
+body.bare {
+  background:
+    radial-gradient(42rem 26rem at 30% -6rem, light-dark(rgb(143 220 211 / 0.55), rgb(27 101 96 / 0.45)), transparent 70%),
+    radial-gradient(40rem 24rem at 72% -8rem, light-dark(rgb(169 203 246 / 0.5), rgb(31 63 102 / 0.45)), transparent 70%),
+    var(--bg);
+}
+.bare-main {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1.75rem;
+  min-height: 100vh;
+  padding: clamp(2.5rem, 12vh, 7rem) 16px 3rem;
+}
+
+/* ---------- skip link ---------- */
+
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 100;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip-link:focus {
+  width: auto;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  clip-path: none;
+  background: var(--action);
+  color: var(--action-ink);
+  border-radius: var(--r-btn);
+  font-weight: 600;
+  text-decoration: none;
+}

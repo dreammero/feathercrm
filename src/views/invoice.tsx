@@ -8,6 +8,7 @@ import { formatPaisa, paisaInput, type Totals } from '../domain/money.ts';
 import { amountInWords } from '../domain/words.ts';
 import { Checkbox, ErrorSummary, Field, Select, TextArea, type FormState } from './form.tsx';
 import { EmptyRow, SelectCell, type Column } from './table.tsx';
+import { StatusPill } from './ui.tsx';
 
 const blankLine = Object.fromEntries(LINE_FIELDS.map((f) => [f, f === 'qty' ? '1' : f === 'taxable' ? '1' : ''])) as LineValues;
 
@@ -368,7 +369,7 @@ export function InvoiceRows(p: { rows: InvoiceWithNames[]; indian: boolean; id?:
               {formatPaisa(r.totalPaisa, p.indian)}
             </td>
             <td>
-              <span class={`status status-${r.status}`}>{STATUS_LABELS[r.status]}</span>
+              <StatusPill tone={r.status}>{STATUS_LABELS[r.status]}</StatusPill>
             </td>
           </tr>
         ))

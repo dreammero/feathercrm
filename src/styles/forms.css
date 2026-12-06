@@ -1,0 +1,212 @@
+/*
+ * Forms: labels over fields, every control var(--control-h) tall with the control radius, a soft
+ * teal focus ring, errors under their own field. Also the CSV drop zone and the Settings tabs.
+ */
+
+label {
+  font-size: var(--fe-t-small);
+  font-weight: 500;
+}
+label > :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  margin-top: 0.4375rem;
+}
+:is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
+  font-size: 1rem;
+  border-radius: var(--r-btn);
+  box-shadow: none;
+  transition:
+    border-color var(--dur-fast) var(--fe-ease-hover),
+    box-shadow var(--dur-fast) var(--fe-ease-hover);
+}
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select) {
+  min-height: var(--control-h);
+}
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea):hover:not(:focus, :disabled) {
+  border-color: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+label small,
+.field-error {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+input[type='search'] {
+  border-radius: var(--r-btn);
+}
+fieldset legend {
+  font-weight: 600;
+}
+details summary[role='button'] {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+details summary[role='button']::after {
+  float: none;
+  margin-inline-start: 0.25rem;
+}
+
+/* ---------- CSV import ---------- */
+
+.dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.375rem;
+  margin-bottom: 1rem;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--sand);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--fe-ease-hover),
+    background-color var(--dur-fast) var(--fe-ease-hover);
+}
+.dropzone:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.dropzone > span {
+  display: grid;
+  gap: 0.125rem;
+  flex: 1;
+  min-width: 0;
+}
+.dropzone strong {
+  color: var(--ink);
+}
+.dropzone input[type='file'] {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+}
+.columns-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.columns-list dd {
+  margin: 0;
+  color: var(--muted);
+}
+@media (max-width: 719px) {
+  .columns-list {
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+  }
+  .columns-list dd {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* ---------- tabs (Settings) ---------- */
+/* A sand track; the selected tab sits on a paper pill (.tabs-indicator) that slides between tabs. */
+
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 1.5rem;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--r-md);
+  background: var(--sand);
+}
+.tabs [role='tab'] {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--fe-ease-hover);
+}
+.tabs [role='tab']:hover,
+.tabs.is-ready [role='tab'][aria-selected='true'] {
+  color: var(--ink);
+}
+.tabs-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 0;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+.tabs-indicator.is-moving {
+  transition:
+    transform var(--dur-slow) var(--ease-in-out),
+    width var(--dur-slow) var(--ease-in-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs-indicator.is-moving {
+    transition: none;
+  }
+}
+.tab-panels {
+  margin: 0;
+}
+.tab-panel[hidden] {
+  display: none;
+}
+.tab-panel {
+  max-width: 60rem;
+}
+
+/* ---------- proforma images (Settings) ---------- */
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+.image-upload {
+  padding: 1rem;
+  border-radius: var(--r-lg);
+  background: var(--sand);
+}
+.image-upload h3 {
+  font-size: 1rem;
+  margin-bottom: 0.75rem;
+}
+.image-preview {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  margin-bottom: 0.75rem;
+  border-radius: var(--r-md);
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: #5b6873;
+  font-size: 0.875rem;
+}
+.image-preview img {
+  max-width: 80%;
+  max-height: 100px;
+  object-fit: contain;
+}
+.image-upload form {
+  margin-bottom: 0.5rem;
+}
+.upload-status {
+  white-space: pre-line;
+}
+.upload button {
+  width: auto;
+}

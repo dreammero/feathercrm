@@ -9,7 +9,8 @@ import { changedFields, FormReader, formValues, type FormValues } from '../domai
 import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
-import { DataTable, EmptyRow, PageHead, SelectCell, ToolbarSelect, type Column } from '../views/table.tsx';
+import { PageHead, StatusPill } from '../views/ui.tsx';
+import { DataTable, EmptyRow, SelectCell, ToolbarSelect, type Column } from '../views/table.tsx';
 import { formatDateShort } from '../domain/format.ts';
 import type { AppEnv } from './env.ts';
 import { FilesSection } from './files.tsx';
@@ -73,7 +74,7 @@ export function ProjectRows(p: { rows: ProjectWithClient[]; showClient?: boolean
             </td>
             {p.showClient !== false && <td>{r.clientName}</td>}
             <td>
-              <span class={`status status-${r.status}`}>{STATUS_LABELS[r.status]}</span>
+              <StatusPill tone={r.status}>{STATUS_LABELS[r.status]}</StatusPill>
             </td>
             <td data-value={r.startDate ?? ''}>{r.startDate ? formatDateShort(r.startDate) : ''}</td>
             <td data-value={r.endDate ?? ''}>{r.endDate ? formatDateShort(r.endDate) : ''}</td>
@@ -218,7 +219,17 @@ async function formPage(
     c,
     opts.title,
     <>
-      <h1>{opts.title}</h1>
+      <PageHead
+        title={opts.title}
+        crumbs={
+          opts.project
+            ? [
+                ['Projects', '/projects'],
+                [opts.project.name, `/projects/${opts.project.id}`],
+              ]
+            : [['Projects', '/projects']]
+        }
+      />
       <ProjectForm form={opts.form} clients={clients} action={opts.action} submit={opts.submit} cancel={opts.cancel} />
     </>,
     status,
@@ -276,27 +287,16 @@ export const projectRoutes = new Hono<AppEnv>()
       c,
       p.name,
       <>
-        <nav aria-label="breadcrumb">
-          <ul>
-            <li>
-              <a href="/projects">Projects</a>
-            </li>
-            <li>{p.name}</li>
-          </ul>
-        </nav>
-        <hgroup class="page-head">
-          <h1>{p.name}</h1>
-          <div class="actions">
-            {!p.clientArchived && (
-              <a href={`/invoices/new?client=${p.clientId}&project=${p.id}`} role="button">
-                New proforma
-              </a>
-            )}
-            <a href={`/projects/${p.id}/edit`} role="button" class="secondary">
-              Edit
+        <PageHead title={p.name} crumbs={[['Projects', '/projects']]}>
+          {!p.clientArchived && (
+            <a href={`/invoices/new?client=${p.clientId}&project=${p.id}`} role="button">
+              New proforma
             </a>
-          </div>
-        </hgroup>
+          )}
+          <a href={`/projects/${p.id}/edit`} role="button" class="secondary">
+            Edit
+          </a>
+        </PageHead>
         <dl class="facts">
           <dt>Client</dt>
           <dd>

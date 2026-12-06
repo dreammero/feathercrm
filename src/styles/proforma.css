@@ -1,0 +1,90 @@
+/*
+ * A proforma on screen: the document card with its PROFORMA INVOICE header band, the lines and totals,
+ * the lifecycle actions under it, and the page shown while the browser renders the PDF.
+ */
+
+.proforma > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem 1.5rem;
+  padding-block: 1.375rem;
+  margin-bottom: 1.5rem;
+  background: var(--fe-mesh);
+  color: var(--fe-mesh-ink);
+  border-bottom: 0;
+}
+.proforma > header p {
+  margin: 0;
+}
+.proforma > header strong {
+  font-size: 1.125rem;
+}
+.proforma > header small {
+  color: color-mix(in srgb, var(--fe-mesh-ink) 72%, transparent);
+}
+.proforma h2 {
+  margin: 0;
+  color: var(--fe-mesh-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: var(--fe-track-label);
+  text-transform: uppercase;
+}
+.proforma .overflow-auto {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.proforma tfoot td {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.proforma tfoot tr:last-child > * {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.line {
+  margin-bottom: 1rem;
+}
+.lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  align-items: start;
+}
+.lifecycle details {
+  flex: 1 1 18rem;
+}
+.lifecycle form button {
+  width: auto;
+}
+
+/* ---------- PDF preview tab, while the PDF is prepared ---------- */
+
+.pdf-loading {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  color: var(--muted);
+}
+.pdf-loading .spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: fe-spin 0.8s linear infinite;
+}
+@keyframes fe-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdf-loading .spinner {
+    animation-duration: 2.4s;
+  }
+}
