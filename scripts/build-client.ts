@@ -1,4 +1,4 @@
-// Copies vendored browser assets (Pico, htmx, the Epilogue UI font) into public/vendor and bundles src/client/{app,pdf}.ts into public/.
+// Copies vendored browser assets (Pico, htmx, the Epilogue UI font) into public/vendor and bundles src/client/{app,pdf,landing-head}.ts into public/.
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
 
@@ -14,7 +14,11 @@ for (const [from, to] of [
   copyFileSync(`${root}${from}`, `${vendor}${to}`);
 }
 await build({
-  entryPoints: { app: `${root}src/client/app.ts`, pdf: `${root}src/client/pdf.ts` },
+  entryPoints: {
+    app: `${root}src/client/app.ts`,
+    pdf: `${root}src/client/pdf.ts`,
+    'landing-head': `${root}src/client/landing-head.ts`,
+  },
   outdir: `${root}public`,
   bundle: true,
   minify: true,

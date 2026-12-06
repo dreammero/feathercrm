@@ -8,7 +8,10 @@ import { testApp } from './helpers.ts';
 const NPT = (date: string) => ({ now: () => new Date(`${date}T00:30:00.000+05:45`) });
 const T = '2026-01-01T00:00:00.000Z';
 
+let seeded = false;
 async function seed() {
+  if (seeded) return;
+  seeded = true;
   const db = env.DB;
   await db.batch([
     db
@@ -134,6 +137,24 @@ describe('dashboard', () => {
     expect(figure('overdue')).toBe('13,272.80');
     expect(figure('drafts')).toBe('1');
     expect(figure('projects')).toBe('1');
+  });
+
+  it('charts issued (by invoice date, cancelled left out) and paid (by payment date) amounts over the last 12 months', async () => {
+    await seed();
+    await env.DB.prepare(`UPDATE invoices SET paid_at = '2026-12-02', paid_by = 'a@b.c' WHERE id = 'd-i3'`).run();
+    const t = testApp({ clock: NPT('2026-12-05') });
+    const html = await (await t.request('/')).text();
+    const chart = html.slice(html.indexOf('data-chart'));
+    const row = (month: string) =>
+      chart.match(new RegExp(`<td>${month}</td><td class="num">([^<]*)</td><td class="num">([^<]*)</td>`))?.slice(1);
+
+    expect(chart).toContain('Issued and paid, last 12 months');
+    expect(row('Jan 2026')).toEqual(['0.00', '0.00']);
+    expect(row('Oct 2026')).toEqual(['17,000.00', '0.00']);
+    expect(row('Nov 2026')).toEqual(['18,272.80', '0.00']); // 13,272.80 + 5,000.00; the cancelled 6,000.00 left out
+    expect(row('Dec 2026')).toEqual(['0.00', '5,000.00']);
+    expect(chart).not.toContain('Dec 2025');
+    expect(chart).toContain('data-month="Nov 2026" data-issued="18,272.80" data-paid="0.00"');
   });
 
   it('marks the current section in the nav and offers a skip link to the content', async () => {

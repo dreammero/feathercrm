@@ -1,4 +1,5 @@
 // Small browser behaviours used across pages. Bundled to public/app.js and loaded by the layout.
+import './chart.ts';
 import './table.ts';
 import './ui.ts';
 import './upload.ts';

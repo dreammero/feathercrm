@@ -4,6 +4,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { AppDeps } from './ports/index.ts';
 import { auditRoutes } from './routes/audit.tsx';
 import { clientRoutes } from './routes/clients.tsx';
+import { demoRequestRoutes } from './routes/demo-requests.tsx';
 import { fileRoutes } from './routes/files.tsx';
 import type { AppEnv } from './routes/env.ts';
 import { homeRoutes } from './routes/home.tsx';
@@ -11,6 +12,7 @@ import { invoicePdfRoutes } from './routes/invoice-pdf.ts';
 import { invoiceSendRoutes } from './routes/invoice-send.tsx';
 import { invoiceRoutes } from './routes/invoices.tsx';
 import { projectRoutes } from './routes/projects.tsx';
+import { publicRoutes } from './routes/public.tsx';
 import { scheduleRoutes } from './routes/schedules.tsx';
 import { settingsRoutes } from './routes/settings.tsx';
 import { signInRoutes } from './routes/sign-in.tsx';
@@ -50,11 +52,14 @@ export function buildApp(deps: AppDeps) {
     await next();
   });
 
-  // Public: sign-in with an emailed link. Everything registered after the next middleware needs a session.
+  // Public: the landing page (signed-out visitors at /), legal pages, demo requests and sign-in with an
+  // emailed link. Everything registered after the next middleware needs a session.
+  app.route('/', publicRoutes);
   app.route('/', signInRoutes);
 
   app.use(async (c, next) => {
-    const user = await deps.auth.verify(c.req.raw);
+    // The landing route has already looked up a signed-in visitor at /.
+    const user = c.get('user') ?? (await deps.auth.verify(c.req.raw));
     if (user) {
       c.set('user', user);
       return next();
@@ -80,6 +85,7 @@ export function buildApp(deps: AppDeps) {
   app.route('/', scheduleRoutes);
   app.route('/', auditRoutes);
   app.route('/', userRoutes);
+  app.route('/', demoRequestRoutes);
 
   app.notFound((c) =>
     render(

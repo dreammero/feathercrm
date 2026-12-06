@@ -1,15 +1,17 @@
-// The dashboard: what clients still owe, active projects, and the recurring drafts of the next 30 days.
+// The dashboard: what clients still owe, issued and paid per month, active projects, and the recurring drafts of the next 30 days.
 import { Hono } from 'hono';
-import { draftCount, unpaidInvoices } from '../db/repo/invoices.ts';
+import { draftCount, issuedByMonth, paidByMonth, unpaidInvoices } from '../db/repo/invoices.ts';
 import { listProjects } from '../db/repo/projects.ts';
 import { activeSchedules } from '../db/repo/schedules.ts';
 import { loadSettings } from '../db/repo/settings.ts';
+import { lastMonths, monthlySeries } from '../domain/chart.ts';
 import { todayNpt } from '../domain/clock.ts';
 import { isOverdue, unpaidSummary } from '../domain/dashboard.ts';
 import { daysBetween, formatDateLong, formatDateShort } from '../domain/format.ts';
 import { STATUS_LABELS } from '../domain/invoice-state.ts';
 import { formatPaisa } from '../domain/money.ts';
 import { upcomingDrafts } from '../domain/recurring.ts';
+import { MonthlyChart } from '../views/chart.tsx';
 import { Icon } from '../views/icons.tsx';
 import { render } from '../views/layout.tsx';
 import { DataTable, EmptyRow, PageHead } from '../views/table.tsx';
@@ -21,12 +23,15 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
   const deps = c.get('deps');
   const today = todayNpt(deps.clock.now());
-  const [settings, unpaid, projects, schedules, drafts] = await Promise.all([
+  const fromMonth = lastMonths(today)[0] ?? today.slice(0, 7);
+  const [settings, unpaid, projects, schedules, drafts, issued, paid] = await Promise.all([
     loadSettings(deps),
     unpaidInvoices(deps.db),
     listProjects(deps.db, { status: 'active' }),
     activeSchedules(deps.db),
     draftCount(deps.db),
+    issuedByMonth(deps.db, fromMonth),
+    paidByMonth(deps.db, fromMonth),
   ]);
   const money = (paisa: number) => formatPaisa(paisa, settings.indianGrouping);
   const { outstandingPaisa, overduePaisa, overdueCount } = unpaidSummary(unpaid, today);
@@ -96,6 +101,7 @@ export const homeRoutes = new Hono<AppEnv>().get('/', async (c) => {
           </a>
         </li>
       </ul>
+      <MonthlyChart points={monthlySeries(issued, paid, today)} indian={settings.indianGrouping} />
       {!settings.registrationNo && (
         <p class="notice">
           Start with <a href="/settings">Settings</a>: company details, bank account and proforma numbering.

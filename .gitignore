@@ -13,3 +13,4 @@ public/app.js
 .claude/skills/
 # Design skill scratch (screenshots, Chrome profile, deal history)
 .taste-skill/
+public/landing-head.js

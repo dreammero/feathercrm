@@ -9,9 +9,17 @@ import { APP_URL, testDeps } from './helpers.ts';
 beforeEach(wipeUsers);
 
 describe('signing in with an emailed link', () => {
-  it('sends visitors without a session to the sign-in page', async () => {
+  it('shows the landing page at / and sends visitors without a session from other pages to sign-in', async () => {
     const t = sessionApp();
-    const page = await t.request('/');
+    const landing = await t.request('/');
+    expect(landing.status).toBe(200);
+    const html = await landing.text();
+    expect(html).toContain('Proforma CRM for Nepali firms');
+    expect(html).toContain('href="/sign-in"');
+    expect(html).not.toContain('class="sidebar"');
+    for (const path of ['/privacy', '/terms']) expect((await t.request(path)).status).toBe(200);
+
+    const page = await t.request('/clients');
     expect(page.status).toBe(302);
     expect(page.headers.get('location')).toBe('/sign-in');
 
@@ -134,22 +142,24 @@ describe('signing in with an emailed link', () => {
     const cookie = await signIn(t, 'anita@merodream.com');
 
     clock.advanceMinutes(30 * 24 * 60 - 1);
-    expect((await t.request('/', { headers: { cookie } })).status).toBe(200);
+    expect((await t.request('/clients', { headers: { cookie } })).status).toBe(200);
+    expect(await (await t.request('/', { headers: { cookie } })).text()).toContain('class="sidebar"'); // the dashboard
     clock.advanceMinutes(2);
-    expect((await t.request('/', { headers: { cookie } })).status).toBe(302);
+    expect((await t.request('/clients', { headers: { cookie } })).status).toBe(302);
+    expect(await (await t.request('/', { headers: { cookie } })).text()).toContain('Proforma CRM for Nepali firms');
 
     const second = await signIn(t, 'anita@merodream.com');
     const out = await t.request('/sign-out', { method: 'POST', headers: { cookie: second } });
     expect(out.status).toBe(303);
     expect(out.headers.get('location')).toBe('/sign-in');
     expect(out.headers.get('set-cookie')).toContain('Max-Age=0');
-    expect((await t.request('/', { headers: { cookie: second } })).status).toBe(302);
+    expect((await t.request('/clients', { headers: { cookie: second } })).status).toBe(302);
   });
 
   it('ignores unknown session cookies and cross-site sign-in posts', async () => {
     await addUser('anita@merodream.com');
     const t = sessionApp();
-    const res = await t.request('/', { headers: { cookie: 'feather_session=forged' } });
+    const res = await t.request('/clients', { headers: { cookie: 'feather_session=forged' } });
     expect(res.status).toBe(302);
 
     const cross = await t.request('/sign-in', {

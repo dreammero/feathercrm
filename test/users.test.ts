@@ -68,17 +68,17 @@ describe('users', () => {
     const id = await addUser('anita@merodream.com');
     const site = sessionApp();
     const cookie = await signIn(site, 'anita@merodream.com');
-    expect((await site.request('/', { headers: { cookie } })).status).toBe(200);
+    expect((await site.request('/clients', { headers: { cookie } })).status).toBe(200);
 
     const admin = testApp();
     expect((await admin.post(`/users/${id}`, { action: 'deactivate' })).status).toBe(303);
-    expect((await site.request('/', { headers: { cookie } })).status).toBe(302);
+    expect((await site.request('/clients', { headers: { cookie } })).status).toBe(302);
     const sessions = await env.DB.prepare('SELECT count(*) AS n FROM sessions').first<{ n: number }>();
     expect(sessions?.n).toBe(0);
 
     expect((await admin.post(`/users/${id}`, { action: 'reactivate' })).status).toBe(303);
     const back = await signIn(site, 'anita@merodream.com');
-    expect((await site.request('/', { headers: { cookie: back } })).status).toBe(200);
+    expect((await site.request('/clients', { headers: { cookie: back } })).status).toBe(200);
   });
 
   it('gives members everything except user management', async () => {

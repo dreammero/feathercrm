@@ -329,3 +329,22 @@ export const sessions = sqliteTable(
   },
   (t) => [index('sessions_user').on(t.userId), index('sessions_expires').on(t.expiresAt)],
 );
+
+// Demo requests from the public landing page (PLAN.md §17). We answer them by hand; the address of the
+// sender is kept only as a hash, for the hourly limit.
+export const demoRequests = sqliteTable(
+  'demo_requests',
+  {
+    id: text('id').primaryKey(),
+    /** Lower-case. */
+    email: text('email').notNull(),
+    name: text('name'),
+    company: text('company'),
+    message: text('message'),
+    ipHash: text('ip_hash').notNull(),
+    createdAt: text('created_at').notNull(),
+    contactedAt: text('contacted_at'),
+    contactedBy: text('contacted_by'),
+  },
+  (t) => [index('demo_requests_created').on(t.createdAt), index('demo_requests_ip').on(t.ipHash, t.createdAt)],
+);

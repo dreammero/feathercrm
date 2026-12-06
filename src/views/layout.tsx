@@ -32,7 +32,10 @@ const ADMIN: readonly NavItem[] = [
   ['/settings', 'Settings', 'settings'],
   ['/audit', 'Audit log', 'audit'],
 ];
-const USERS: NavItem = ['/users', 'Users', 'users'];
+const ADMINS_ONLY: readonly NavItem[] = [
+  ['/users', 'Users', 'users'],
+  ['/demo-requests', 'Demo requests', 'inbox'],
+];
 
 /** The theme the user picked with the toggle (a cookie); without one the page follows the system setting. */
 export const THEME_COOKIE = 'feather_theme';
@@ -81,7 +84,7 @@ function ThemeToggle() {
 }
 
 function Sidebar(p: { path: string; user: User }) {
-  const admin = p.user.role === 'admin' ? [...ADMIN, USERS] : ADMIN;
+  const admin = p.user.role === 'admin' ? [...ADMIN, ...ADMINS_ONLY] : ADMIN;
   const shown = p.user.name || p.user.email.split('@')[0] || p.user.email;
   return (
     <aside id="sidebar" class="sidebar" aria-label="Sidebar">

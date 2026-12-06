@@ -4,7 +4,16 @@ import { ulid } from './domain/ids.ts';
 import type { AppDeps } from './ports/index.ts';
 
 export type EntityType =
-  'settings' | 'invoice_counter' | 'client' | 'contact' | 'project' | 'project_file' | 'invoice' | 'schedule' | 'user';
+  | 'settings'
+  | 'invoice_counter'
+  | 'client'
+  | 'contact'
+  | 'project'
+  | 'project_file'
+  | 'invoice'
+  | 'schedule'
+  | 'user'
+  | 'demo_request';
 
 /** Builds the audit insert so callers can put it in the same batch as the change it records. */
 export function auditEntry(

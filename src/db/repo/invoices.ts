@@ -124,3 +124,28 @@ export function sellerSnapshot(s: typeof settings.$inferSelect): SellerSnapshot 
 export function clientSnapshot(c: typeof clients.$inferSelect): ClientSnapshot {
   return { name: c.name, address: c.address, panVat: c.panVat };
 }
+
+/** Issued amounts per invoice month (YYYY-MM) from `fromMonth` on: every numbered proforma except cancelled ones. */
+export function issuedByMonth(db: Db, fromMonth: string) {
+  const month = sql<string>`substr(${invoices.invoiceDate}, 1, 7)`;
+  return db
+    .select({ month, paisa: sql<number>`sum(${invoices.totalPaisa})`.mapWith(Number) })
+    .from(invoices)
+    .where(
+      and(
+        inArray(invoices.status, ['issued', 'sent', 'paid', 'converted']),
+        sql`${invoices.invoiceDate} >= ${`${fromMonth}-01`}`,
+      ),
+    )
+    .groupBy(month);
+}
+
+/** Paid amounts per payment month (YYYY-MM) from `fromMonth` on. */
+export function paidByMonth(db: Db, fromMonth: string) {
+  const month = sql<string>`substr(${invoices.paidAt}, 1, 7)`;
+  return db
+    .select({ month, paisa: sql<number>`sum(${invoices.totalPaisa})`.mapWith(Number) })
+    .from(invoices)
+    .where(and(sql`${invoices.paidAt} IS NOT NULL`, sql`${invoices.paidAt} >= ${`${fromMonth}-01`}`))
+    .groupBy(month);
+}

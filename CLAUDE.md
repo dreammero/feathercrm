@@ -23,6 +23,7 @@ Every document is a **PROFORMA INVOICE** and carries the proforma note. The word
 - **Ports**: `domain/`, `routes/` and `jobs/` import only `ports/`, `db/` and `domain/`. Cloudflare APIs and `adapters/` are wired in `src/platform/*` only. ESLint enforces this; the app must stay self-hostable (PLAN.md §5).
 - **10 ms CPU** per request and cron run (Free plan): PDFs render in the browser (`src/pdf/render.ts`, bundled to `public/pdf.js`). Uploads are raw `PUT` bodies streamed to object storage with an explicit `length` (payload unsigned, so no hashing CPU), never multipart-parsed. To reject an upload after reading part of its body, read the rest first: answering mid-upload drops the connection and the client never sees the message. Cron work is capped per run.
 - Browser code lives in `src/client/` (own tsconfig with DOM types) and is bundled by `pnpm build:client` into `public/*.js` (gitignored).
+- The public landing page (`src/views/landing.tsx`, `public/landing.css`, PLAN.md §17) runs on the design kit copied into `public/assets/`: vendor files, never edited (page CSS goes in `landing.css`). Its screens are captures of a fictional firm, never real client data.
 - **Immutability**: an issued invoice and its items are frozen by SQLite triggers (`drizzle/0001_triggers.sql`) as well as in code. A new `invoices` column must be added to either the frozen list or the mutable list in the trigger migration; the column-classification test fails otherwise.
 - **Atomic writes** (issue/numbering, cron draft creation) use `deps.db.batch([...])`: one transaction on D1 and on libSQL. D1 rejects `BEGIN`/`COMMIT`; put the `auditEntry(...)` in the same batch as the change.
 - **Migrations**: schema changes go in `src/db/schema.ts`, then `pnpm db:generate`. Triggers live in custom migrations (`drizzle-kit generate --custom`) with uppercase `BEGIN … END` (lowercase breaks on remote D1). Apply with `wrangler d1 migrations apply`.
@@ -32,7 +33,7 @@ Every document is a **PROFORMA INVOICE** and carries the proforma note. The word
 ## Commands
 
 - `pnpm check`: typecheck + lint + tests (run before every commit).
-- `pnpm dev`: local dev. Add yourself with `pnpm user:add you@example.com --admin --local`, then sign in at `/sign-in`: with `ENVIRONMENT=development` and a `localhost` `APP_URL` (as in `.dev.vars.example`), the link is shown on the page and no email is sent. Never set `ENVIRONMENT` in `wrangler.jsonc`.
+- `pnpm dev`: local dev. Add yourself with `pnpm user:add you@example.com --admin --local`, then sign in at `/sign-in`: with `ENVIRONMENT=development` and a `localhost` `APP_URL` (as in `.dev.vars.example`), the link is shown on the page and no email is sent. Never set `ENVIRONMENT` in `wrangler.jsonc`. The CSRF check compares `Origin` with `APP_URL`, and `wrangler dev` rewrites `Origin` to `dev.host` (`localhost:8787`), so keep `APP_URL=http://localhost:8787` locally even on another port.
 - `pnpm user:add <email> [--admin] (--local | --remote)`: add or reactivate a user (the first admin).
 - Tests run inside workerd via `@cloudflare/vitest-plugin` (the renamed `vitest-pool-workers`); migrations from `drizzle/` are applied in `test/setup.ts`.
 - After changing `wrangler.jsonc` bindings or vars, run `pnpm cf-typegen` and commit `worker-configuration.d.ts`.
