@@ -28,55 +28,77 @@ function attachment(filename: string): string {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
-export function FilesSection(p: { projectId: string; rows: ProjectFile[]; error?: string }) {
+/** The badge colour of a file by its extension: documents, sheets, pictures, archives. */
+const FILE_KINDS: Record<string, string> = {
+  pdf: 'pdf',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  webp: 'image',
+  gif: 'image',
+  csv: 'sheet',
+  xlsx: 'sheet',
+  ods: 'sheet',
+  docx: 'doc',
+  odt: 'doc',
+  txt: 'doc',
+  pptx: 'slides',
+  zip: 'archive',
+};
+
+function FileBadge(p: { filename: string }) {
+  const ext = p.filename.includes('.') ? (p.filename.split('.').pop() ?? '').toLowerCase() : '';
   return (
-    <section id="files">
-      <h2>Files</h2>
+    <span class={`file-badge file-badge--${FILE_KINDS[ext] ?? 'other'}`} aria-hidden="true">
+      {ext.slice(0, 4).toUpperCase() || 'FILE'}
+    </span>
+  );
+}
+
+/** A project's folder: its files as a directory listing, newest first, then the upload form. */
+export function FilesSection(p: { projectId: string; rows: ProjectFile[]; error?: string }) {
+  const total = p.rows.reduce((sum, f) => sum + f.sizeBytes, 0);
+  return (
+    <section id="files" class="directory">
+      <header class="directory-head">
+        <h2>Files</h2>
+        {p.rows.length > 0 && (
+          <span class="directory-count">
+            {p.rows.length} {p.rows.length === 1 ? 'file' : 'files'}, {formatSize(total)}
+          </span>
+        )}
+      </header>
       {p.error && <Notice kind="error">{p.error}</Notice>}
       {p.rows.length ? (
-        <div class="overflow-auto">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Size</th>
-                <th>Uploaded</th>
-                <th>
-                  <span class="visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.rows.map((f) => (
-                <tr>
-                  <td>
-                    <a href={`/files/${f.id}`}>{f.filename}</a>
-                  </td>
-                  <td>{formatSize(f.sizeBytes)}</td>
-                  <td>
-                    {formatTimestampNpt(f.createdAt)} <small>by {f.uploadedBy}</small>
-                  </td>
-                  <td class="row-actions">
-                    <form
-                      method="post"
-                      action={`/files/${f.id}/delete`}
-                      hx-post={`/files/${f.id}/delete`}
-                      hx-target="#files"
-                      hx-swap="outerHTML"
-                      hx-confirm={`Delete ${f.filename}? This cannot be undone.`}
-                    >
-                      <button type="submit" class="link-button">
-                        Delete
-                      </button>
-                    </form>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul class="directory-list">
+          {p.rows.map((f) => (
+            <li class="directory-item">
+              <FileBadge filename={f.filename} />
+              <span class="directory-main">
+                <a href={`/files/${f.id}`} class="directory-name">
+                  {f.filename}
+                </a>
+                <small>
+                  {formatSize(f.sizeBytes)} · {formatTimestampNpt(f.createdAt)} · {f.uploadedBy}
+                </small>
+              </span>
+              <form
+                method="post"
+                action={`/files/${f.id}/delete`}
+                hx-post={`/files/${f.id}/delete`}
+                hx-target="#files"
+                hx-swap="outerHTML"
+                hx-confirm={`Delete ${f.filename}? This cannot be undone.`}
+              >
+                <button type="submit" class="link-button">
+                  Delete
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <p>No files yet.</p>
+        <p class="panel-empty">No files yet. Briefs, contracts and designs for this project go here.</p>
       )}
       <form class="upload" data-upload={`/projects/${p.projectId}/files`}>
         <label>

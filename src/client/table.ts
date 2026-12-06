@@ -29,7 +29,16 @@ const store = (key: string, value: string) => {
   }
 };
 
-const cellText = (cell: Element | undefined) => (cell?.textContent ?? '').replace(/\s+/g, ' ').trim();
+/** The words a reader hears: decorations marked aria-hidden (a client's avatar initials) are left out. */
+function spokenText(el: Node | undefined): string {
+  if (!el) return '';
+  if (el instanceof Element && el.getAttribute('aria-hidden') === 'true') return '';
+  if (el.nodeType === Node.TEXT_NODE) return el.textContent ?? '';
+  let text = '';
+  el.childNodes.forEach((child) => (text += spokenText(child)));
+  return text;
+}
+const cellText = (cell: Element | undefined) => spokenText(cell).replace(/\s+/g, ' ').trim();
 
 class TableView {
   private readonly table: HTMLTableElement;
@@ -223,7 +232,7 @@ class TableView {
     const terms = this.state.query.split(/\s+/).filter(Boolean);
     const rows = this.dataRows();
     this.matches = rows.filter((r) => {
-      const text = (r.textContent ?? '').toLowerCase();
+      const text = spokenText(r).toLowerCase();
       return terms.every((t) => text.includes(t));
     });
     const pages = Math.max(1, Math.ceil(this.matches.length / this.state.pageSize));

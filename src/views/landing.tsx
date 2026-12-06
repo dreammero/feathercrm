@@ -17,7 +17,8 @@ export interface DemoFormState {
 }
 
 const MAIN_ACTION = 'Request a demo';
-const PRICE = 'Starting from just $5 per month';
+const PRICE = 'Starting from just NRs. 500 per month';
+const MAKER = { name: 'Mero Dream', href: 'https://merodream.com' } as const;
 const TITLE = 'Feather CRM: proforma invoicing for firms in Nepal';
 const DESCRIPTION =
   'Clients, projects and numbered proformas with 13% VAT and Bikram Sambat fiscal years, for service firms in Nepal.';
@@ -38,6 +39,8 @@ const SCREENS: Record<string, { size: readonly [number, number]; smaller?: reado
   'tile-numbering': { size: [1000, 630], smaller: [560] },
   'tile-proforma': { size: [1000, 1042], smaller: [560] },
   'tile-audit': { size: [1000, 1090], smaller: [560] },
+  'files-folders': { size: [1400, 1141], smaller: [700] },
+  'files-phone': { size: [440, 857] },
 };
 
 /** A screen at its own size (width and height on every img, so nothing shifts while it loads). */
@@ -175,7 +178,10 @@ function FooterLinks(p: { home: boolean }) {
       <div class="grid">
         <div class="span-4 stack-4">
           <Logo lazy />
-          <p class="footer__lede">Dream Mero Pvt. Ltd., Pokhara, Nepal</p>
+          <p class="footer__lede footer__maker">
+            <span>Made beautifully by</span>
+            <a href={MAKER.href}>{MAKER.name}</a>
+          </p>
         </div>
         <div class="span-3 start-7 footer__col">
           <h3>Product</h3>
@@ -206,7 +212,9 @@ function FooterLinks(p: { home: boolean }) {
         </div>
       </div>
       <div class="footer__legal">
-        <span>&copy; 2026 Dream Mero Pvt. Ltd.</span>
+        <span>
+          &copy; 2026 <a href={MAKER.href}>{MAKER.name}</a>
+        </span>
       </div>
     </div>
   );
@@ -382,6 +390,48 @@ function Steps() {
   );
 }
 
+const FILE_POINTS = [
+  'PDFs, images, Office files and archives, up to 25 MB each',
+  'Every upload kept in the audit log, with who and when',
+  'Open them from the office, from home or on your phone',
+] as const;
+
+/** Project files: the folders on the desk, and one project's files on a phone. */
+function Files() {
+  return (
+    <section class="section" id="files" aria-labelledby="files-h">
+      <div class="wrap">
+        <div class="grid fill files">
+          <div class="span-5 stack-4 files__copy">
+            <h2 id="files-h">Every project's files, in its own folder</h2>
+            <p class="t-lead">
+              Each project gets its own folder: briefs, contracts, designs and the proformas billed for it, with the client beside
+              them. Sign in from anywhere and they are there.
+            </p>
+            <ul class="checks">
+              {FILE_POINTS.map((point) => (
+                <li>{point}</li>
+              ))}
+            </ul>
+          </div>
+          <div class="span-6 start-7 lit-tile files-tile">
+            <div class="files-tile__desk">
+              <Img
+                name="files-folders"
+                alt="The projects page: each project as a folder with its client, its number of files and its proformas"
+                sizes="(max-width: 1023px) 92vw, 620px"
+              />
+            </div>
+            <div class="files-tile__phone">
+              <Img name="files-phone" alt="One project's files on a phone" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Nepal() {
   return (
     <section class="section band" id="nepal" aria-labelledby="nepal-h">
@@ -488,8 +538,8 @@ const INCLUDED: readonly (readonly [IconName, string, string, string])[] = [
   ['wallet', 'teal', 'Lakh and crore', 'Amounts group the Nepali way, with the total in words.'],
   ['audit', 'coral', 'Audit log', 'Every change, email and sign-in, newest first.'],
   ['users', 'sky', 'Admins and members', 'Invite your team; admins look after settings and users.'],
-  ['projects', 'sun', 'Files on projects', 'Briefs and contracts kept beside the work they belong to.'],
-  ['moon', 'teal', 'Light and dark', 'The app follows your system, or the theme you choose.'],
+  ['projects', 'sun', 'A folder for each project', 'Briefs, contracts and designs kept beside the work they belong to.'],
+  ['backup', 'teal', 'Nightly encrypted backups', 'Backed up every night, encrypted, and checked that it restores.'],
 ];
 
 function Included() {
@@ -500,7 +550,7 @@ function Included() {
           <h2 id="included-h">Everything a small firm bills with</h2>
           <p class="t-lead">One plan, every feature, for everyone in the firm.</p>
         </div>
-        <ul class="included fill">
+        <ul class="included">
           {INCLUDED.map(([icon, hue, name, text]) => (
             <li class="included__item">
               <span class={`included__icon included__icon--${hue}`}>
@@ -531,7 +581,7 @@ function Pricing() {
             <p class="plan__name">Feather CRM</p>
             <p class="price">
               <span class="muted">Starting from just</span>
-              <span class="t-stat">$5</span>
+              <span class="t-stat">NRs. 500</span>
               <span class="muted">per month</span>
             </p>
             <ul class="checks plan__checks">
@@ -540,6 +590,7 @@ function Pricing() {
               <li>Recurring drafts each morning</li>
               <li>Dashboard, CSV import and export</li>
               <li>Audit log, admins and members</li>
+              <li>Nightly encrypted backups</li>
             </ul>
             <a class="btn btn--primary" href="#demo">
               {MAIN_ACTION}
@@ -579,8 +630,8 @@ const QUESTIONS = [
   ],
   ['How do we sign in?', 'With a link sent to your work email. There are no passwords to remember, and each link works once.'],
   [
-    'Can dates show in Bikram Sambat?',
-    'Yes. Proformas print dates in AD, in BS, or both, and numbering follows the fiscal year from Shrawan 1.',
+    'Is our data backed up?',
+    'Yes, every night. The database is encrypted before it is stored and each backup is checked to restore; project files and PDFs are copied too. Backups are kept for 90 days.',
   ],
 ] as const;
 
@@ -728,7 +779,7 @@ function Closing() {
     <footer class="footer closing night" id="contact" aria-labelledby="close-h">
       <div class="wrap">
         <div class="closing__cta">
-          <h2 id="close-h">Your next proforma, numbered and sent.</h2>
+          <h2 id="close-h">Your next client, project and proforma, handled.</h2>
           <div class="closing__act">
             <p class="t-lead muted">{PRICE}.</p>
             <a class="btn btn--primary" href="#demo">
@@ -753,6 +804,7 @@ export function LandingPage(p: { form: DemoFormState }) {
           <Hero />
           <Product />
           <Steps />
+          <Files />
           <Nepal />
           <Trust />
           <Included />

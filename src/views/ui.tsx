@@ -23,17 +23,35 @@ export function Crumbs(p: { trail: readonly Crumb[] }) {
 }
 
 /** The page title with its trail above, a status pill beside it, a short line under it and the page's actions. */
-export function PageHead(p: { title: Child; sub?: Child; crumbs?: readonly Crumb[]; status?: Child; children?: Child }) {
+export function PageHead(p: {
+  title: Child;
+  sub?: Child;
+  crumbs?: readonly Crumb[];
+  status?: Child;
+  /** A picture beside the title block (a client's avatar). */
+  avatar?: Child;
+  children?: Child;
+}) {
+  const title = (
+    <div class="page-title">
+      {p.crumbs && <Crumbs trail={p.crumbs} />}
+      <h1>
+        {p.title}
+        {p.status}
+      </h1>
+      {p.sub && <p class="page-sub">{p.sub}</p>}
+    </div>
+  );
   return (
     <header class="page-head">
-      <div class="page-title">
-        {p.crumbs && <Crumbs trail={p.crumbs} />}
-        <h1>
-          {p.title}
-          {p.status}
-        </h1>
-        {p.sub && <p class="page-sub">{p.sub}</p>}
-      </div>
+      {p.avatar ? (
+        <div class="page-title-row">
+          {p.avatar}
+          {title}
+        </div>
+      ) : (
+        title
+      )}
       {p.children && <div class="actions">{p.children}</div>}
     </header>
   );
@@ -98,5 +116,35 @@ export function Notice(props: { children: Child; kind?: 'ok' | 'error' }) {
     <p class={`notice ${props.kind ?? 'ok'}`} role={props.kind === 'error' ? 'alert' : 'status'}>
       {props.children}
     </p>
+  );
+}
+
+// ---------- avatars ----------
+
+/** The identity hues (DESIGN.md, Colour): a client keeps its hue on every page, from its name. */
+export const HUES = ['teal', 'sky', 'coral', 'sun'] as const;
+export type Hue = (typeof HUES)[number];
+
+export function avatarHue(name: string): Hue {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return HUES[h % HUES.length] ?? 'teal';
+}
+
+/** The first letter or digit of the first two words: "Lakeside Bakery" → "LB". */
+export function initials(name: string): string {
+  const firsts = name
+    .split(/\s+/)
+    .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0])
+    .filter((c): c is string => Boolean(c));
+  return firsts.slice(0, 2).join('').toUpperCase() || '?';
+}
+
+/** A client's initials on its hue. Decorative: the name is always written beside it. */
+export function Avatar(p: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  return (
+    <span class={`client-avatar client-avatar--${avatarHue(p.name)} client-avatar--${p.size ?? 'md'}`} aria-hidden="true">
+      {initials(p.name)}
+    </span>
   );
 }

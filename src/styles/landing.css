@@ -891,10 +891,17 @@ footer .nav__logo {
 
 /* ---------- a phone: stacked blocks take their own height (a .fill's zero basis would let them overflow
    into the next section once the kit stretches the section's row) ---------- */
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
   main > :is(section, .section) > .wrap > .fill {
     flex: 0 0 auto;
   }
+}
+/* sections without a block that fills the screen grow on a short laptop (1280 x 720) rather than overlap */
+:is(#faq, #included) {
+  height: auto;
+  min-height: calc(var(--h, 1) * 100svh);
+}
+@media (max-width: 639px) {
   .product-tabs {
     flex-wrap: nowrap;
   }
@@ -904,4 +911,88 @@ footer .nav__logo {
     font-size: 14px;
     white-space: nowrap;
   }
+}
+
+/* ---------- files: the folders on the desk, one project on a phone in front ---------- */
+.files {
+  align-items: stretch;
+}
+.files__copy {
+  align-self: center;
+}
+.files__copy .checks {
+  margin-top: var(--s-4);
+}
+.files-tile {
+  display: block;
+}
+.files-tile__desk {
+  position: absolute;
+  inset: var(--s-7) 0 0 var(--s-7);
+  overflow: hidden;
+  border-radius: var(--fe-r-md) 0 0 0;
+  background: var(--fe-canvas);
+  box-shadow: var(--fe-shadow-lg);
+}
+.files-tile__desk > img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: top left;
+}
+.files-tile__phone {
+  position: absolute;
+  right: var(--s-6);
+  bottom: calc(-1 * var(--s-8));
+  width: clamp(150px, 34%, 220px);
+  padding: 6px;
+  border-radius: 30px;
+  background: var(--fe-night);
+  box-shadow: var(--fe-shadow-lg);
+}
+.files-tile__phone > img {
+  width: 100%;
+  border-radius: 24px;
+}
+@media (max-width: 1023px) {
+  .files-tile {
+    height: clamp(320px, 70vw, 520px);
+    margin-top: var(--s-6);
+  }
+  .files-tile__desk {
+    inset: var(--s-6) 0 0 var(--s-6);
+  }
+}
+@media (max-width: 639px) {
+  #files {
+    --hm: 2;
+  }
+  .files-tile__phone {
+    right: var(--s-4);
+    width: 42%;
+  }
+}
+
+/* ---------- the maker, credited in the footer ---------- */
+.footer__maker {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-1);
+}
+.footer__maker > span {
+  color: var(--muted);
+  font-size: var(--t-small);
+  letter-spacing: 0;
+}
+.footer__maker > a,
+.footer__legal a {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+  transition: text-decoration-color var(--fe-dur-fast) var(--fe-ease-hover);
+}
+.footer__maker > a:hover,
+.footer__legal a:hover {
+  text-decoration-color: currentColor;
 }

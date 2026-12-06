@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { memoryFileStore } from '../src/adapters/memory.ts';
 import { MAX_UPLOAD_BYTES } from '../src/domain/uploads.ts';
 import type { FileStore } from '../src/ports/index.ts';
+import { newDraft } from './fixtures.ts';
 import { testApp } from './helpers.ts';
 
 const HX = { 'hx-request': 'true' };
@@ -247,5 +248,58 @@ describe('project files', () => {
     expect(failedDelete.status).toBe(502);
     expect((await fileRows(t.projectId)).map((r) => r.filename)).toEqual(['keep.pdf']);
     expect((await t.request(`/files/${row?.id}`)).status).toBe(502);
+  });
+});
+
+/** The markup of one project's folder on the projects page. */
+function folderOf(html: string, projectId: string) {
+  const start = html.indexOf(`data-folder="${projectId}"`);
+  expect(start).toBeGreaterThan(-1);
+  return html.slice(start, html.indexOf('</li>', start));
+}
+
+describe('projects as folders', () => {
+  it('shows each project as a folder with its client, file count and proforma count; the table is one view away', async () => {
+    const t = await setup();
+    await upload(t, t.projectId, 'Brief.pdf', PDF());
+    await upload(t, t.projectId, 'Quote.pdf', PDF());
+    for (const id of [await newDraft(t, t.clientId), await newDraft(t, t.clientId)])
+      await env.DB.prepare('UPDATE invoices SET project_id = ? WHERE id = ?').bind(t.projectId, id).run();
+    const html = await (await t.request('/projects')).text();
+    const folder = folderOf(html, t.projectId);
+    expect(folder).toMatch(/data-count="files">2</);
+    expect(folder).toMatch(/data-count="proformas">2</);
+    expect(folder).toContain('class="client-avatar');
+    expect(folder).toContain(`href="/projects/${t.projectId}"`);
+    expect(html).not.toContain('<table');
+    const table = await (await t.request('/projects?view=table')).text();
+    expect(table).toContain('<table');
+    expect(table).toContain(`href="/projects/${t.projectId}"`);
+  });
+
+  it('filters the folders with an HTMX partial, and the table view with rows', async () => {
+    const t = testApp();
+    const a = await newClient(t, 'Folder A');
+    await t.post('/projects', project(a, { name: 'A lead', status: 'lead' }));
+    await t.post('/projects', project(a, { name: 'A done', status: 'done' }));
+    const folders = await (await t.request(`/projects?client=${a}&status=lead`, { headers: HX })).text();
+    expect(folders).toContain('class="folders"');
+    expect(folders).toContain('A lead');
+    expect(folders).not.toContain('A done');
+    const rows = await (await t.request(`/projects?client=${a}&status=lead&view=table`, { headers: HX })).text();
+    expect(rows).toContain('<tbody');
+    expect(rows).toContain('A lead');
+  });
+});
+
+describe("a project folder's files", () => {
+  it('lists them as a directory: a type badge, the name as the download link, then size, time and who', async () => {
+    const t = await setup();
+    await upload(t, t.projectId, 'Brand guide.pdf', PDF());
+    const html = await (await t.request(`/projects/${t.projectId}`)).text();
+    expect(html).toContain('class="directory-list"');
+    expect(html).toMatch(/class="file-badge file-badge--pdf"[^>]*>PDF</);
+    expect(html).toMatch(/<a href="\/files\/[0-9A-Z]{26}"[^>]*>Brand guide\.pdf<\/a>/);
+    expect(html).toMatch(/1 file\b/);
   });
 });

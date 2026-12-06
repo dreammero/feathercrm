@@ -1,0 +1,284 @@
+/*
+ * The projects page as folders (src/routes/projects.tsx, Folder). Each card is a folder in a sand frame:
+ * a back lit with the client's hue, and a paper front whose tab holds the project's name. The front's
+ * tab is a rounded fill plus a drawn curve (an SVG at a fixed size), so the shape holds at every width.
+ */
+
+.folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.25rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+.folders > li {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.folders-view .panel-empty {
+  padding-top: 0.5rem;
+}
+
+.folder {
+  --hue: var(--fe-teal);
+  --frame-pad: 7px;
+  --inner-r: calc(var(--r-xl) - var(--frame-pad));
+}
+.folder--sky {
+  --hue: var(--fe-sky);
+}
+.folder--coral {
+  --hue: var(--fe-coral);
+}
+.folder--sun {
+  --hue: var(--fe-sun);
+}
+
+.folder-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 15rem;
+  padding: var(--frame-pad);
+  border-radius: var(--r-xl);
+  background: var(--sand);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+}
+.folder-link:hover {
+  color: var(--ink);
+}
+.folder-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* the back: the hue as light rising behind the front's shoulder */
+.folder-back {
+  position: absolute;
+  inset: var(--frame-pad) var(--frame-pad) auto;
+  height: 8rem;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 0.75rem;
+  border-radius: var(--inner-r) var(--inner-r) 0 0;
+  background:
+    radial-gradient(58% 70% at 84% 92%, color-mix(in srgb, var(--hue) 80%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--hue) 10%, var(--paper)), color-mix(in srgb, var(--hue) 30%, var(--paper)));
+}
+.folder-back .status {
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+/* the front: paper, its tab rising on the left */
+.folder-front {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-top: 5.5rem;
+  padding: 0 1.25rem 1.125rem;
+  border-radius: 0 var(--r-lg) var(--inner-r) var(--inner-r);
+  background: var(--paper);
+}
+.folder-tab {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  display: flex;
+  width: 72%;
+  height: 2.5rem;
+  color: var(--paper);
+  pointer-events: none;
+}
+.folder-tab-fill {
+  flex: 1;
+  border-radius: var(--inner-r) 0 0 0;
+  background: currentColor;
+}
+.folder-tab-curve {
+  flex: none;
+  width: 3.5rem;
+  height: 100%;
+  margin-left: -1px;
+  fill: currentColor;
+}
+
+.folder-name {
+  position: relative;
+  margin-top: -1.625rem;
+  max-width: 72%;
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-client {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: var(--fe-t-small);
+}
+.folder-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-top: auto;
+  padding-top: 1.25rem;
+  color: var(--muted);
+  font-size: var(--fe-t-small);
+}
+.folder-stats strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.folder-files strong {
+  font-size: 2.25rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.folder-proformas strong {
+  font-size: 1rem;
+}
+
+/* a linked card lifts 2px; touch never gets a false hover */
+@media (hover: hover) and (pointer: fine) {
+  .folder-link {
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
+  }
+  .folder-link:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 0 0 1px var(--line),
+      var(--shadow-md);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder-link:hover {
+    transform: none;
+  }
+}
+
+/* ---------- inside a project: its files as a directory (src/routes/files.tsx, FilesSection) ---------- */
+
+.directory {
+  margin-bottom: 1.5rem;
+  padding: var(--card-pad);
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-sm);
+}
+.directory-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.directory-head h2 {
+  margin: 0;
+  font-size: var(--fe-t-h3);
+}
+.directory-count {
+  color: var(--muted);
+  font-size: var(--fe-t-small);
+}
+.directory-list {
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.directory-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.directory-item:first-child {
+  border-top: 0;
+}
+.directory-item form {
+  margin: 0;
+}
+.directory-main {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.directory-name {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.directory-main small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the type badge: a small folded sheet with the extension on it */
+.file-badge {
+  display: grid;
+  place-items: end center;
+  flex: none;
+  width: 36px;
+  height: 44px;
+  padding-bottom: 7px;
+  border-radius: 6px 12px 6px 6px;
+  background: var(--sand);
+  color: var(--muted);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+.file-badge--pdf {
+  background: var(--fe-coral-soft);
+  color: var(--fe-coral-ink);
+}
+.file-badge--image {
+  background: var(--fe-sky-soft);
+  color: var(--fe-sky-ink);
+}
+.file-badge--sheet {
+  background: var(--fe-ok-soft);
+  color: var(--fe-ok);
+}
+.file-badge--doc {
+  background: var(--fe-teal-soft);
+  color: var(--fe-teal-strong);
+}
+.file-badge--slides,
+.file-badge--archive {
+  background: var(--fe-sun-soft);
+  color: var(--fe-sun-ink);
+}

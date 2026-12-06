@@ -374,3 +374,61 @@ td .status {
 .sign-in [role='button'] {
   width: 100%;
 }
+
+/* ---------- client avatars: initials on the client's identity hue (ui.tsx, Avatar) ---------- */
+
+.client-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+}
+.client-avatar--sm {
+  width: 26px;
+  height: 26px;
+  font-size: 0.6875rem;
+}
+.client-avatar--lg {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-md);
+  font-size: 1.25rem;
+  letter-spacing: 0;
+}
+.client-avatar--teal {
+  background: var(--fe-teal-soft);
+  color: var(--fe-teal-strong);
+}
+.client-avatar--sky {
+  background: var(--fe-sky-soft);
+  color: var(--fe-sky-ink);
+}
+.client-avatar--coral {
+  background: var(--fe-coral-soft);
+  color: var(--fe-coral-ink);
+}
+.client-avatar--sun {
+  background: var(--fe-sun-soft);
+  color: var(--fe-sun-ink);
+}
+.row-link.with-avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.page-title-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  min-width: 0;
+}
+.page-title-row > .client-avatar {
+  margin-bottom: 0.125rem;
+}

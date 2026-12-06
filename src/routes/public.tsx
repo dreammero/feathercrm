@@ -89,14 +89,15 @@ export const publicRoutes = new Hono<AppEnv>()
     c.html(
       LegalPage({
         title: 'Privacy',
-        description: 'How Dream Mero Pvt. Ltd. handles personal data in Feather CRM and on this website.',
+        description: 'How Mero Dream handles personal data in Feather CRM and on this website.',
         updated: 'December 6, 2026',
         children: (
           <>
             <h2>Who we are</h2>
             <p>
-              Feather CRM is run by Dream Mero Pvt. Ltd., Pokhara, Nepal ("we"). This notice covers this website and the Feather
-              CRM application. Questions about it go to us through the demo form or the email address in your contract.
+              Feather CRM is run by <a href="https://merodream.com">Mero Dream</a>, Pokhara, Nepal ("we"). This notice covers this
+              website and the Feather CRM application. Questions about it go to us through the demo form or the email address in
+              your contract.
             </p>
             <h2>What we collect</h2>
             <ul>
@@ -145,14 +146,14 @@ export const publicRoutes = new Hono<AppEnv>()
     c.html(
       LegalPage({
         title: 'Terms',
-        description: 'The terms for using Feather CRM, run by Dream Mero Pvt. Ltd. in Pokhara, Nepal.',
+        description: 'The terms for using Feather CRM, run by Mero Dream in Pokhara, Nepal.',
         updated: 'December 6, 2026',
         children: (
           <>
             <h2>The service</h2>
             <p>
-              Dream Mero Pvt. Ltd., Pokhara, Nepal ("we") provides Feather CRM, an online tool to keep clients and projects and to
-              issue proforma invoices. These terms apply to every firm that uses it and to its users.
+              <a href="https://merodream.com">Mero Dream</a>, Pokhara, Nepal ("we") provides Feather CRM, an online tool to keep
+              clients and projects and to issue proforma invoices. These terms apply to every firm that uses it and to its users.
             </p>
             <h2>Proformas, not tax documents</h2>
             <p>
@@ -167,8 +168,8 @@ export const publicRoutes = new Hono<AppEnv>()
             </p>
             <h2>Price and payment</h2>
             <p>
-              Plans start from $5 per month. We confirm the price for your firm in writing before you start, and we tell you at
-              least 30 days before a price change.
+              Plans start from NRs. 500 per month. We confirm the price for your firm in writing before you start, and we tell you
+              at least 30 days before a price change.
             </p>
             <h2>Your data</h2>
             <p>

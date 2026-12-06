@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { activeClients } from '../src/db/repo/clients.ts';
 import { d1Db } from '../src/adapters/d1.ts';
 import { testApp, USER } from './helpers.ts';
+import { avatarHue, initials } from '../src/views/ui.tsx';
 
 const HX = { 'hx-request': 'true' };
 let n = 0;
@@ -203,5 +204,27 @@ describe('audit actor', () => {
     const { id } = await createClient();
     const a = await env.DB.prepare(`SELECT actor_email FROM audit_log WHERE entity_id = ?`).bind(id).first();
     expect(a).toEqual({ actor_email: USER });
+  });
+});
+
+describe('client avatars', () => {
+  it('takes the first letters of the first two words, and gives a name the same colour every time', () => {
+    expect(initials('Lakeside Bakery')).toBe('LB');
+    expect(initials('  saathi   handicrafts pvt ltd')).toBe('SH');
+    expect(initials('Ridgeline')).toBe('R');
+    expect(initials('(The) 4 Seasons')).toBe('T4');
+    expect(initials('')).toBe('?');
+    expect(avatarHue('Lakeside Bakery')).toBe(avatarHue('Lakeside Bakery'));
+    expect(new Set(['Asha', 'Bikash', 'Chandra', 'Deepa', 'Eka', 'Gita', 'Hari', 'Indra'].map(avatarHue)).size).toBeGreaterThan(
+      2,
+    );
+  });
+
+  it('shows the avatar beside the name on the clients list and on the client page', async () => {
+    const t = testApp();
+    const res = await t.post('/clients', { name: 'Avatar Lakeside Bakery', address: 'Pokhara' });
+    const id = res.headers.get('location')?.split('/').pop() ?? '';
+    expect(await (await t.request('/clients')).text()).toMatch(/class="client-avatar[^"]*"[^>]*>AL</);
+    expect(await (await t.request(`/clients/${id}`)).text()).toMatch(/class="client-avatar[^"]*"[^>]*>AL</);
   });
 });

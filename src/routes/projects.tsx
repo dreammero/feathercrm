@@ -2,14 +2,22 @@ import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { auditEntry } from '../audit.ts';
 import { activeClients, getClient } from '../db/repo/clients.ts';
-import { filesOf, getProject, listProjects, type Project, type ProjectWithClient } from '../db/repo/projects.ts';
+import {
+  filesOf,
+  getProject,
+  listProjectFolders,
+  listProjects,
+  type Project,
+  type ProjectFolder,
+  type ProjectWithClient,
+} from '../db/repo/projects.ts';
 import { PROJECT_STATUSES, projects } from '../db/schema.ts';
 import { ulid } from '../domain/ids.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
-import { PageHead, StatusPill } from '../views/ui.tsx';
+import { Avatar, avatarHue, PageHead, StatusPill } from '../views/ui.tsx';
 import { DataTable, EmptyRow, SelectCell, ToolbarSelect, type Column } from '../views/table.tsx';
 import { formatDateShort } from '../domain/format.ts';
 import type { AppEnv } from './env.ts';
@@ -108,51 +116,178 @@ export function ProjectTable(p: { rows: ProjectWithClient[]; showClient?: boolea
   );
 }
 
-function ProjectList(p: {
-  rows: ProjectWithClient[];
+type View = 'folders' | 'table';
+
+interface ListProps {
   clients: { id: string; name: string }[];
   clientId: string;
   status: string;
-}) {
+}
+
+/** The filters, swapping the folders or the rows; the hidden view keeps the partial in the same view. */
+function ProjectFilters(p: ListProps & { view: View }) {
+  return (
+    <form
+      method="get"
+      action="/projects"
+      class="table-filters"
+      hx-get="/projects"
+      hx-trigger="change"
+      hx-target={p.view === 'table' ? '#project-rows' : '#project-folders'}
+      hx-swap="outerHTML"
+    >
+      {p.view === 'table' && <input type="hidden" name="view" value="table" />}
+      <ToolbarSelect
+        name="client"
+        label="Client"
+        value={p.clientId}
+        placeholder="All clients"
+        options={p.clients.map((c) => [c.id, c.name])}
+      />
+      <ToolbarSelect name="status" label="Status" value={p.status} placeholder="Any status" options={STATUS_OPTIONS} />
+      <noscript>
+        <button type="submit" class="secondary">
+          Filter
+        </button>
+      </noscript>
+    </form>
+  );
+}
+
+/** Folders or table, keeping the filters chosen on the server. */
+function ViewSwitch(p: ListProps & { view: View }) {
+  const href = (view: View) => {
+    const q = new URLSearchParams();
+    if (view === 'table') q.set('view', 'table');
+    if (p.clientId) q.set('client', p.clientId);
+    if (p.status) q.set('status', p.status);
+    const query = q.toString();
+    return query ? `/projects?${query}` : '/projects';
+  };
+  return (
+    <nav class="segmented" aria-label="View">
+      <a href={href('folders')} aria-current={p.view === 'folders' ? 'page' : undefined}>
+        Folders
+      </a>
+      <a href={href('table')} aria-current={p.view === 'table' ? 'page' : undefined}>
+        Table
+      </a>
+    </nav>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n === 1 ? one : many}`;
+
+/** One project as a folder: its status on the back, its name, client and counts on the front. */
+function Folder(p: { project: ProjectFolder }) {
+  const f = p.project;
+  return (
+    <li class={`folder folder--${avatarHue(f.clientName)}`} data-folder={f.id} data-folder-text={`${f.name} ${f.clientName}`}>
+      <a class="folder-link" href={`/projects/${f.id}`}>
+        <span class="folder-back">
+          <StatusPill tone={f.status}>{STATUS_LABELS[f.status]}</StatusPill>
+        </span>
+        <span class="folder-front">
+          <span class="folder-tab" aria-hidden="true">
+            <span class="folder-tab-fill"></span>
+            <svg class="folder-tab-curve" viewBox="0 0 56 40" preserveAspectRatio="none">
+              <path d="M0 0C18 0 22 6 28 20S38 40 56 40H0Z" />
+            </svg>
+          </span>
+          <span class="folder-name">{f.name}</span>
+          <span class="folder-client">
+            <Avatar name={f.clientName} size="sm" />
+            {f.clientName}
+            {f.clientArchived && ' (archived)'}
+          </span>
+          <span class="folder-stats">
+            <span class="folder-files">
+              <strong data-count="files">{f.fileCount}</strong> {plural(f.fileCount, 'file', 'files')}
+            </span>
+            <span class="folder-proformas">
+              <strong data-count="proformas">{f.proformaCount}</strong> {plural(f.proformaCount, 'proforma', 'proformas')}
+            </span>
+          </span>
+        </span>
+      </a>
+    </li>
+  );
+}
+
+export function ProjectFolders(p: { rows: ProjectFolder[] }) {
+  return (
+    <div id="project-folders">
+      <ul class="folders">
+        {p.rows.map((f) => (
+          <Folder project={f} />
+        ))}
+      </ul>
+      <p class="panel-empty" data-folders-empty hidden={p.rows.length > 0}>
+        No projects found.
+      </p>
+    </div>
+  );
+}
+
+function ProjectsHead(p: { rows: { status: string }[]; clientId: string }) {
   const newHref = p.clientId ? `/projects/new?client=${p.clientId}` : '/projects/new';
   const active = p.rows.filter((r) => r.status === 'active').length;
   return (
+    <PageHead
+      title="Projects"
+      sub={`${p.rows.length} project${p.rows.length === 1 ? '' : 's'}, ${active} active. Each project keeps its files in its own folder.`}
+    >
+      <a href={newHref} role="button">
+        <Icon name="plus" />
+        New project
+      </a>
+    </PageHead>
+  );
+}
+
+function ProjectFolderPage(p: ListProps & { rows: ProjectFolder[] }) {
+  return (
     <>
-      <PageHead title="Projects" sub={`${p.rows.length} project${p.rows.length === 1 ? '' : 's'}, ${active} active`}>
-        <a href={newHref} role="button">
-          <Icon name="plus" />
-          New project
-        </a>
-      </PageHead>
+      <ProjectsHead rows={p.rows} clientId={p.clientId} />
+      <div class="folders-view" data-folders>
+        <div class="table-toolbar">
+          <form class="table-search" role="search" method="get" action="/projects">
+            <Icon name="search" />
+            <input type="search" name="q" placeholder="Search projects" aria-label="Search projects" data-folders-search />
+          </form>
+          <ProjectFilters {...p} view="folders" />
+          <div class="table-tools">
+            <ViewSwitch {...p} view="folders" />
+            <a class="tool-button" href="/projects/export.csv" download>
+              <Icon name="download" />
+              <span>Export</span>
+            </a>
+            <a class="tool-button" href="/projects/import">
+              <Icon name="upload" />
+              <span>Import</span>
+            </a>
+          </div>
+        </div>
+        <ProjectFolders rows={p.rows} />
+      </div>
+    </>
+  );
+}
+
+function ProjectTablePage(p: ListProps & { rows: ProjectWithClient[] }) {
+  return (
+    <>
+      <ProjectsHead rows={p.rows} clientId={p.clientId} />
       <DataTable
         id="projects"
         noun="projects"
         select
         search={{ placeholder: 'Search projects' }}
         filters={
-          <form
-            method="get"
-            action="/projects"
-            class="table-filters"
-            hx-get="/projects"
-            hx-trigger="change"
-            hx-target="#project-rows"
-            hx-swap="outerHTML"
-          >
-            <ToolbarSelect
-              name="client"
-              label="Client"
-              value={p.clientId}
-              placeholder="All clients"
-              options={p.clients.map((c) => [c.id, c.name])}
-            />
-            <ToolbarSelect name="status" label="Status" value={p.status} placeholder="Any status" options={STATUS_OPTIONS} />
-            <noscript>
-              <button type="submit" class="secondary">
-                Filter
-              </button>
-            </noscript>
-          </form>
+          <>
+            <ProjectFilters {...p} view="table" />
+            <ViewSwitch {...p} view="table" />
+          </>
         }
         exportAll="/projects/export.csv"
         importHref="/projects/import"
@@ -243,13 +378,21 @@ export const projectRoutes = new Hono<AppEnv>()
     const db = c.get('deps').db;
     const clientId = c.req.query('client') ?? '';
     const status = c.req.query('status');
-    const rows = await listProjects(db, { clientId: clientId || undefined, status: isStatus(status) ? status : undefined });
-    if (isHtmx(c)) return fragment(c, <ProjectRows rows={rows} id="project-rows" select />);
-    const clients = await clientOptions(c);
+    const filter = { clientId: clientId || undefined, status: isStatus(status) ? status : undefined };
+    const view: View = c.req.query('view') === 'table' ? 'table' : 'folders';
+    if (isHtmx(c))
+      return view === 'table'
+        ? fragment(c, <ProjectRows rows={await listProjects(db, filter)} id="project-rows" select />)
+        : fragment(c, <ProjectFolders rows={await listProjectFolders(db, filter)} />);
+    const list = { clients: await clientOptions(c), clientId, status: filter.status ?? '' };
     return render(
       c,
       'Projects',
-      <ProjectList rows={rows} clients={clients} clientId={clientId} status={isStatus(status) ? status : ''} />,
+      view === 'table' ? (
+        <ProjectTablePage {...list} rows={await listProjects(db, filter)} />
+      ) : (
+        <ProjectFolderPage {...list} rows={await listProjectFolders(db, filter)} />
+      ),
     );
   })
   .get('/projects/new', (c) =>

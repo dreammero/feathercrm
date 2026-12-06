@@ -9,7 +9,7 @@ import { changedFields, FormReader, formValues, type FormValues } from '../domai
 import { Checkbox, emptyForm, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
-import { PageHead, StatusPill } from '../views/ui.tsx';
+import { Avatar, PageHead, StatusPill } from '../views/ui.tsx';
 import { DataTable, EmptyRow, SelectCell } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 import { ProjectTable } from './projects.tsx';
@@ -70,7 +70,8 @@ function ClientRows(p: { rows: Client[] }) {
           <tr>
             <SelectCell label={`Select ${c.name}`} />
             <td>
-              <a href={`/clients/${c.id}`} class="row-link">
+              <a href={`/clients/${c.id}`} class="row-link with-avatar">
+                <Avatar name={c.name} size="sm" />
                 {c.name}
               </a>
             </td>
@@ -281,7 +282,7 @@ function ClientDetail(p: { client: Client; contacts: ContactsProps; projects: Pr
   const c = p.client;
   return (
     <>
-      <PageHead title={c.name} crumbs={[['Clients', '/clients']]}>
+      <PageHead title={c.name} crumbs={[['Clients', '/clients']]} avatar={<Avatar name={c.name} size="lg" />}>
         {!c.archivedAt && (
           <a href={`/invoices/new?client=${c.id}`} role="button">
             New proforma
