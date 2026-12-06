@@ -13,6 +13,8 @@ import { invoiceRoutes } from './routes/invoices.tsx';
 import { projectRoutes } from './routes/projects.tsx';
 import { scheduleRoutes } from './routes/schedules.tsx';
 import { settingsRoutes } from './routes/settings.tsx';
+import { signInRoutes } from './routes/sign-in.tsx';
+import { userRoutes } from './routes/users.tsx';
 import { render } from './views/layout.tsx';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -36,15 +38,6 @@ export function buildApp(deps: AppDeps) {
     }),
   );
 
-  // Identity: every request must carry a verified Access JWT (or the dev identity on localhost).
-  app.use(async (c, next) => {
-    const user = await deps.auth.verify(c.req.raw);
-    if (!user) return c.text('Not authorised. Sign in through Cloudflare Access.', 401);
-    c.set('user', user);
-    c.set('deps', deps);
-    await next();
-  });
-
   // CSRF: state-changing requests must come from our own origin (covers forms, HTMX and raw PUT uploads).
   app.use(async (c, next) => {
     if (!SAFE_METHODS.has(c.req.method)) {
@@ -52,7 +45,25 @@ export function buildApp(deps: AppDeps) {
       const sameSite = origin ? origin === appOrigin : c.req.header('sec-fetch-site') === 'same-origin';
       if (!sameSite) return c.text('Cross-site request blocked.', 403);
     }
+    c.set('deps', deps);
     await next();
+  });
+
+  // Public: sign-in with an emailed link. Everything registered after the next middleware needs a session.
+  app.route('/', signInRoutes);
+
+  app.use(async (c, next) => {
+    const user = await deps.auth.verify(c.req.raw);
+    if (user) {
+      c.set('user', user);
+      return next();
+    }
+    if (c.req.header('hx-request') === 'true') {
+      c.header('hx-redirect', '/sign-in');
+      return c.text('Your session has ended. Please sign in again.', 401);
+    }
+    if (SAFE_METHODS.has(c.req.method)) return c.redirect('/sign-in', 302);
+    return c.text('Your session has ended. Please sign in again.', 401);
   });
 
   app.route('/', homeRoutes);
@@ -65,6 +76,7 @@ export function buildApp(deps: AppDeps) {
   app.route('/', invoiceRoutes);
   app.route('/', scheduleRoutes);
   app.route('/', auditRoutes);
+  app.route('/', userRoutes);
 
   app.notFound((c) =>
     render(

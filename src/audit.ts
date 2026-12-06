@@ -1,10 +1,10 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
-import { auditLog, invoices } from './db/schema.ts';
+import { auditLog, invoices, users } from './db/schema.ts';
 import { ulid } from './domain/ids.ts';
 import type { AppDeps } from './ports/index.ts';
 
 export type EntityType =
-  'settings' | 'invoice_counter' | 'client' | 'contact' | 'project' | 'project_file' | 'invoice' | 'schedule';
+  'settings' | 'invoice_counter' | 'client' | 'contact' | 'project' | 'project_file' | 'invoice' | 'schedule' | 'user';
 
 /** Builds the audit insert so callers can put it in the same batch as the change it records. */
 export function auditEntry(
@@ -51,5 +51,23 @@ export function auditInvoiceIf(
       })
       .from(invoices)
       .where(and(eq(invoices.id, invoiceId), when)),
+  );
+}
+
+/** Audit entry for a guarded user change: written only when `when` holds (e.g. `changes() = 1`) in the same batch. */
+export function auditUserIf(deps: Pick<AppDeps, 'db' | 'clock'>, actorEmail: string, userId: string, action: string, when: SQL) {
+  return deps.db.insert(auditLog).select(
+    deps.db
+      .select({
+        id: sql<string>`${ulid()}`.as('id'),
+        at: sql<string>`${deps.clock.now().toISOString()}`.as('at'),
+        actorEmail: sql<string>`${actorEmail}`.as('actor_email'),
+        entityType: sql<string>`'user'`.as('entity_type'),
+        entityId: users.id,
+        action: sql<string>`${action}`.as('action'),
+        detailsJson: sql<string | null>`NULL`.as('details_json'),
+      })
+      .from(users)
+      .where(and(eq(users.id, userId), when)),
   );
 }

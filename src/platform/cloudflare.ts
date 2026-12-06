@@ -1,9 +1,9 @@
 // Composition root for Cloudflare Workers: bindings and secrets → AppDeps → Hono app.
-import { accessAuthenticator, devAuthenticator } from '../adapters/access-jwt.ts';
 import { brevoMailer } from '../adapters/brevo.ts';
 import { d1Db } from '../adapters/d1.ts';
 import { s3FileStore } from '../adapters/s3.ts';
 import { buildApp } from '../app.tsx';
+import { sessionAuthenticator } from '../auth.ts';
 import { runDailyJobs } from '../jobs/daily.ts';
 import { MailError, type AppDeps, type FileStore, type Mailer } from '../ports/index.ts';
 
@@ -13,7 +13,15 @@ type WorkerEnv = Env & {
   S3_SECRET_ACCESS_KEY?: string;
   BREVO_API_KEY?: string;
   ENVIRONMENT?: string;
-  DEV_USER_EMAIL?: string;
+};
+
+/** Local development without a Brevo key: emails (sign-in links included) are printed by `wrangler dev`. */
+const consoleMailer: Mailer = {
+  name: 'console',
+  async send(mail) {
+    console.log(`\n--- email to ${mail.to.join(', ')}: ${mail.subject}\n${mail.text}\n---`);
+    return {};
+  },
 };
 
 const notConfiguredMailer: Mailer = {
@@ -39,17 +47,21 @@ function filesFor(env: WorkerEnv): FileStore {
   });
 }
 
+function mailerFor(env: WorkerEnv): Mailer {
+  if (env.BREVO_API_KEY) return brevoMailer({ apiKey: env.BREVO_API_KEY });
+  return env.ENVIRONMENT === 'development' ? consoleMailer : notConfiguredMailer;
+}
+
 function depsFor(env: WorkerEnv): AppDeps {
-  const dev = env.ENVIRONMENT === 'development';
+  const db = d1Db(env.DB);
+  const clock = { now: () => new Date() };
   return {
-    db: d1Db(env.DB),
+    db,
     files: filesFor(env),
-    mailer: env.BREVO_API_KEY ? brevoMailer({ apiKey: env.BREVO_API_KEY }) : notConfiguredMailer,
-    auth: dev
-      ? devAuthenticator(env.DEV_USER_EMAIL ?? 'dev@localhost')
-      : accessAuthenticator({ teamDomain: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD }),
-    clock: { now: () => new Date() },
-    config: { appUrl: env.APP_URL },
+    mailer: mailerFor(env),
+    auth: sessionAuthenticator({ db, clock }),
+    clock,
+    config: { appUrl: env.APP_URL, mailFrom: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME } },
   };
 }
 

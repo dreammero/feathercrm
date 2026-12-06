@@ -52,12 +52,18 @@ export class MailError extends Error {
   override name = 'MailError';
 }
 
+export type Role = (typeof schema.ROLES)[number];
+
 export interface User {
+  id: string;
+  /** Lower-case; recorded as the actor in the audit log. */
   email: string;
+  name: string;
+  role: Role;
 }
 
 export interface Authenticator {
-  /** Returns the verified user, or null. Never trusts unsigned headers. */
+  /** Returns the signed-in user, or null. */
   verify(req: Request): Promise<User | null>;
 }
 
@@ -68,6 +74,8 @@ export interface Clock {
 export interface Config {
   /** Public origin of the app, e.g. https://crm.merodream.com. Used for CSRF checks and links in emails. */
   appUrl: string;
+  /** Sender of the app's own emails (sign-in links); proformas use the sender in Settings. */
+  mailFrom: { email: string; name: string };
 }
 
 export interface AppDeps {

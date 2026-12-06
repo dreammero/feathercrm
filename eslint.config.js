@@ -9,6 +9,7 @@ const BUSINESS_CODE = [
   'src/db/**',
   'src/app.tsx',
   'src/audit.ts',
+  'src/auth.ts',
 ];
 
 export default tseslint.config(

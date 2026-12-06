@@ -1,6 +1,6 @@
 # Feather CRM
 
-Internal clients/projects/**proforma** tool for Dream Mero Pvt. Ltd., on Cloudflare Workers **Free** (Hono JSX + HTMX, D1/Drizzle, Access, Cron, Brevo) with files in **self-hosted Garage** (S3 API) on our Coolify VPS. No R2: we keep no payment method on Cloudflare. Design, schema, algorithms and milestones: [PLAN.md](PLAN.md). Read the PLAN.md section for the area you touch before changing it.
+Internal clients/projects/**proforma** tool for Dream Mero Pvt. Ltd., on Cloudflare Workers **Free** (Hono JSX + HTMX, D1/Drizzle, Cron, Brevo; sign-in with emailed links) with files in **self-hosted Garage** (S3 API) on our Coolify VPS. No R2: we keep no payment method on Cloudflare. Design, schema, algorithms and milestones: [PLAN.md](PLAN.md). Read the PLAN.md section for the area you touch before changing it.
 
 ## Working agreement
 
@@ -32,6 +32,7 @@ Every document is a **PROFORMA INVOICE** and carries the proforma note. The word
 ## Commands
 
 - `pnpm check`: typecheck + lint + tests (run before every commit).
-- `pnpm dev`: local dev; `.dev.vars` with `ENVIRONMENT=development` turns on the fake Access identity.
+- `pnpm dev`: local dev. Add yourself with `pnpm user:add you@example.com --admin --local`, then sign in at `/sign-in`; with `ENVIRONMENT=development` and no `BREVO_API_KEY`, the link is printed in the terminal.
+- `pnpm user:add <email> [--admin] (--local | --remote)`: add or reactivate a user (the first admin).
 - Tests run inside workerd via `@cloudflare/vitest-plugin` (the renamed `vitest-pool-workers`); migrations from `drizzle/` are applied in `test/setup.ts`.
 - After changing `wrangler.jsonc` bindings or vars, run `pnpm cf-typegen` and commit `worker-configuration.d.ts`.

@@ -334,9 +334,26 @@ th,
 .site-header .user {
   align-self: center;
   flex: none;
-  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 0 auto;
   color: var(--muted);
   font-size: 0.875rem;
+}
+.site-header .user button {
+  margin: 0;
+}
+
+/* ---------- sign-in ---------- */
+
+.sign-in {
+  max-width: 26rem;
+  margin: clamp(2rem, 8vh, 5rem) auto;
+  background: var(--paper);
+}
+.sign-in h1 {
+  font-size: 1.5rem;
 }
 
 .skip-link {
@@ -550,6 +567,9 @@ button.link-button {
     0 100%;
   background-repeat: no-repeat;
   transition: background-size var(--m-out) var(--ease);
+}
+button.link-button.neutral {
+  color: var(--action);
 }
 button.link-button:focus-visible {
   outline: 2px solid var(--action);

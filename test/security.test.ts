@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { testApp } from './helpers.ts';
 
 describe('request pipeline', () => {
-  it('rejects requests without a verified identity', async () => {
-    const res = await testApp({ user: null }).request('/settings');
-    expect(res.status).toBe(401);
+  it('sends requests without a signed-in user to the sign-in page', async () => {
+    const t = testApp({ user: null });
+    const res = await t.request('/settings');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/sign-in');
+    expect((await t.post('/settings/counters', { fy: '2083-84', next_seq: '2' })).status).toBe(401);
   });
 
   it('rejects cross-site form posts (CSRF)', async () => {

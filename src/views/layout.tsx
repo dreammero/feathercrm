@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { html } from 'hono/html';
 import type { Child } from 'hono/jsx';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { User } from '../ports/index.ts';
 import type { AppEnv } from '../routes/env.ts';
 
 // Swap 422 (form re-rendered with validation messages) and 502 (section with a storage-outage notice).
@@ -30,7 +31,8 @@ function isCurrent(path: string, href: string) {
   return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
 }
 
-export function Layout(props: { title: string; path: string; user?: string; children: Child }) {
+export function Layout(props: { title: string; path: string; user?: User; children: Child }) {
+  const nav = props.user?.role === 'admin' ? [...NAV, ['/users', 'Users'] as const] : NAV;
   return (
     <html lang="en" data-theme="light">
       <head>
@@ -58,18 +60,27 @@ export function Layout(props: { title: string; path: string; user?: string; chil
               </span>
               Feather
             </a>
-            <nav aria-label="Main">
-              <ul class="nav-links">
-                {NAV.map(([href, label]) => (
-                  <li>
-                    <a href={href} aria-current={isCurrent(props.path, href) ? 'page' : undefined}>
-                      {label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            {props.user && <span class="user">{props.user}</span>}
+            {props.user && (
+              <>
+                <nav aria-label="Main">
+                  <ul class="nav-links">
+                    {nav.map(([href, label]) => (
+                      <li>
+                        <a href={href} aria-current={isCurrent(props.path, href) ? 'page' : undefined}>
+                          {label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+                <form class="user" method="post" action="/sign-out">
+                  <span>{props.user.email}</span>
+                  <button type="submit" class="link-button neutral">
+                    Sign out
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </header>
         <main id="content" class="container">
@@ -82,7 +93,7 @@ export function Layout(props: { title: string; path: string; user?: string; chil
 
 export function render(c: Context<AppEnv>, title: string, body: Child, status: ContentfulStatusCode = 200) {
   const page = (
-    <Layout title={title} path={c.req.path} user={c.get('user')?.email}>
+    <Layout title={title} path={c.req.path} user={c.get('user')}>
       {body}
     </Layout>
   );

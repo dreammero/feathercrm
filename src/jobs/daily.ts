@@ -1,8 +1,9 @@
 // The daily job (cron 06:00 NPT on Workers; system cron when self-hosted): creates due recurring drafts and
-// emails the approver one list of links. Bounded per run (PLAN.md §10): Workers Free allows 50 D1 queries
+// emails the approver one list of links; removes expired sessions and sign-in links. Bounded per run (PLAN.md §10): Workers Free allows 50 D1 queries
 // per invocation, so the job stops before QUERY_BUDGET and the next run continues where it left off.
 import { loadSettings } from '../db/repo/settings.ts';
 import { createScheduledDraft, draftQueryCount, dueSchedules } from '../db/repo/schedules.ts';
+import { expiredAuthRows } from '../db/repo/users.ts';
 import { todayNpt } from '../domain/clock.ts';
 import { periodText } from '../domain/format.ts';
 import { escapeHtml } from '../domain/mail.ts';
@@ -34,7 +35,8 @@ export async function runDailyJobs(deps: AppDeps): Promise<DailyResult> {
   const today = todayNpt(deps.clock.now());
   const settings = await loadSettings(deps);
   const due = await dueSchedules(deps.db, today, MAX_SCHEDULES_PER_RUN);
-  let queries = 2;
+  await deps.db.batch(expiredAuthRows(deps.db, deps.clock.now()));
+  let queries = 4;
   const created: CreatedDraft[] = [];
   const defaults = { vatBps: settings.defaultVatBps, noteText: settings.defaultNote };
 

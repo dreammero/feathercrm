@@ -274,3 +274,50 @@ export const auditLog = sqliteTable(
   },
   (t) => [index('audit_entity').on(t.entityType, t.entityId), index('audit_at').on(t.at)],
 );
+
+// Users sign in with a single-use emailed link (PLAN.md §12). Only SHA-256 hashes of links and session
+// cookies are stored, so a copy of the database cannot be used to sign in.
+export const ROLES = ['admin', 'member'] as const;
+
+export const users = sqliteTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    /** Lower-case. */
+    email: text('email').notNull().unique(),
+    name: text('name').notNull().default(''),
+    role: text('role', { enum: ROLES }).notNull().default('member'),
+    active: bool('active').notNull().default(true),
+    lastSignInAt: text('last_sign_in_at'),
+    createdBy: text('created_by').notNull(),
+    ...timestamps,
+  },
+  (t) => [check('users_role_check', sql`${t.role} IN ('admin','member')`)],
+);
+
+export const signInTokens = sqliteTable(
+  'sign_in_tokens',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    usedAt: text('used_at'),
+  },
+  (t) => [index('sign_in_tokens_user').on(t.userId, t.createdAt)],
+);
+
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    idHash: text('id_hash').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+    expiresAt: text('expires_at').notNull(),
+  },
+  (t) => [index('sessions_user').on(t.userId), index('sessions_expires').on(t.expiresAt)],
+);

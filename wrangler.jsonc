@@ -5,9 +5,9 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  // Served only on the custom domain; an Access application must protect it before the first deploy.
+  // Served only on the custom domain. Users sign in with emailed links (PLAN.md §12).
   "routes": [{ "pattern": "crm.merodream.com", "custom_domain": true }],
-  // wrangler dev would otherwise rewrite request URLs to the route's host, and the dev identity is localhost-only.
+  // wrangler dev would otherwise rewrite request URLs (and the Origin check) to the route's host.
   "dev": { "host": "localhost:8787" },
   "observability": { "enabled": true },
   "upload_source_maps": true,
@@ -22,12 +22,12 @@
   ],
   "triggers": { "crons": ["15 0 * * *"] },
   "vars": {
-    // Filled in at M7 (README: "Cloudflare Access"). Empty values make every request fail closed.
     "APP_URL": "https://crm.merodream.com",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    // Sender of sign-in emails (any address of the Brevo-authenticated domain). Proformas use the sender in Settings.
+    "MAIL_FROM": "no-reply@crm.merodream.com",
+    "MAIL_FROM_NAME": "Feather CRM",
     // Self-hosted Garage (S3 API). Keys are secrets: wrangler secret put S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY
-    "S3_ENDPOINT": "",
+    "S3_ENDPOINT": "https://s3.merodream.com",
     "S3_BUCKET": "feather-crm",
     "S3_REGION": "garage",
   },

@@ -16,6 +16,7 @@
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "s3:smoke": "node --env-file=.dev.vars scripts/s3-smoke.ts",
+    "user:add": "node scripts/add-user.ts",
     "cf-typegen": "wrangler types --strict-vars=false --env-file /dev/null"
   },
   "dependencies": {
@@ -23,7 +24,6 @@
     "aws4fetch": "^1.0.20",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
-    "jose": "^6.3.0",
     "nepali-date-converter": "3.4.2",
     "pdf-lib": "1.17.1"
   },

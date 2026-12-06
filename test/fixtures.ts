@@ -106,3 +106,44 @@ export async function issuedWithPdf(year: number, overrides: Parameters<typeof t
     });
   return { t, id, store, pdf, put };
 }
+
+// Users and sign-in.
+export const T0 = new Date('2026-12-06T04:00:00.000Z');
+
+export function mutableClock(start = T0) {
+  let now = start;
+  return {
+    now: () => now,
+    advanceMinutes(minutes: number) {
+      now = new Date(now.getTime() + minutes * 60_000);
+    },
+  };
+}
+
+/** An app whose requests are authenticated by session cookies, as in production. */
+export const sessionApp = (clock: { now(): Date } = mutableClock()) => testApp({ clock, sessions: true });
+
+export async function wipeUsers() {
+  await env.DB.batch(['sessions', 'sign_in_tokens', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+}
+
+export async function addUser(email: string, opts: { role?: 'admin' | 'member'; active?: boolean } = {}) {
+  const id = `u-${email}`;
+  await env.DB.prepare(
+    `INSERT INTO users (id, email, name, role, active, created_by, created_at, updated_at) VALUES (?, ?, '', ?, ?, 'test', ?, ?)`,
+  )
+    .bind(id, email, opts.role ?? 'member', opts.active === false ? 0 : 1, T0.toISOString(), T0.toISOString())
+    .run();
+  return id;
+}
+
+export const linkToken = (mail: { text: string }) => /\/sign-in\/verify\?token=([A-Za-z0-9_-]+)/.exec(mail.text)?.[1] ?? '';
+
+/** Signs in through the emailed link and returns the `feather_session=…` cookie pair. */
+export async function signIn(t: App, email: string): Promise<string> {
+  await t.post('/sign-in', { email });
+  const mail = t.deps.sent.at(-1);
+  expect(mail?.to).toEqual([email]);
+  const res = await t.post('/sign-in/verify', { token: linkToken(mail ?? { text: '' }) });
+  return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+}

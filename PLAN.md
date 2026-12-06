@@ -6,19 +6,20 @@ Status: **awaiting approval**. No application code exists yet; `spikes/` is thro
 
 ## 1. Decisions
 
-| Topic        | Decision                                                                                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Hosting plan | **Cloudflare Workers Free ($0/month)**                                                                                                                             |
-| PDF          | Rendered **in the browser** with pdf-lib + embedded Arimo, uploaded once on issue (see §9; the spike shows server-side rendering does not fit the 10 ms CPU limit) |
-| Email        | **Brevo** HTTP API behind a `Mailer` port                                                                                                                          |
-| Recurring    | Cron creates **drafts** 15 days (per-schedule setting) before the period starts and emails one **approver address** from Settings; a person clicks Issue           |
-| VAT per line | Each line has a `taxable` flag (default on). The per-invoice "VAT not applicable" switch turns all lines off                                                       |
-| Numbering    | `PI-{FY}-{SEQ:4}`, counter per BS fiscal year, "next sequence" can be raised (never lowered) in Settings                                                           |
-| Files        | **Self-hosted Garage** (S3 API) on the Coolify VPS, reached over HTTPS via `aws4fetch`; no R2, no payment method on Cloudflare (§5, §9)                            |
-| Backups      | Nightly GitHub Action → `wrangler d1 export` → `age` encryption → rclone to personal Google Drive                                                                  |
-| Domain       | `crm.merodream.com` (DNS already on Cloudflare) behind Cloudflare Access; `workers.dev` disabled                                                                   |
-| Paper / font | A4, Arimo (metric-compatible with Arial, used in the sample), brand colour `#B57EDC`                                                                               |
-| Portability  | Ports and adapters: the app can move to a self-hosted Node/Bun server with SQLite, S3/local files and SMTP (§5, M8)                                                |
+| Topic        | Decision                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hosting plan | **Cloudflare Workers Free ($0/month)**                                                                                                                                         |
+| PDF          | Rendered **in the browser** with pdf-lib + embedded Arimo, uploaded once on issue (see §9; the spike shows server-side rendering does not fit the 10 ms CPU limit)             |
+| Email        | **Brevo** HTTP API behind a `Mailer` port                                                                                                                                      |
+| Recurring    | Cron creates **drafts** 15 days (per-schedule setting) before the period starts and emails one **approver address** from Settings; a person clicks Issue                       |
+| VAT per line | Each line has a `taxable` flag (default on). The per-invoice "VAT not applicable" switch turns all lines off                                                                   |
+| Numbering    | `PI-{FY}-{SEQ:4}`, counter per BS fiscal year, "next sequence" can be raised (never lowered) in Settings                                                                       |
+| Files        | **Self-hosted Garage** (S3 API) on the Coolify VPS, reached over HTTPS via `aws4fetch`; no R2, no payment method on Cloudflare (§5, §9)                                        |
+| Backups      | Nightly GitHub Action → `wrangler d1 export` → `age` encryption → rclone to personal Google Drive                                                                              |
+| Domain       | `crm.merodream.com` (DNS on Cloudflare, a Workers custom domain); `workers.dev` disabled                                                                                       |
+| Sign-in      | **Emailed single-use links** and 30-day session cookies, users and roles in the app's own database (§12). Replaced Cloudflare Access on 2026-12-05: its Free plan needs a card |
+| Paper / font | A4, Arimo (metric-compatible with Arial, used in the sample), brand colour `#B57EDC`                                                                                           |
+| Portability  | Ports and adapters: the app can move to a self-hosted Node/Bun server with SQLite, S3/local files and SMTP (§5, M8)                                                            |
 
 ## 2. Spike results
 
@@ -56,12 +57,9 @@ CPU time per render of the Hotel Niwas sample, measured in V8 (Node 26, same eng
  Browser (desktop/mobile)
   │  HTML forms + HTMX; pdf.js bundle (pdf-lib + Arimo) for preview and issue
   ▼
- Cloudflare Access (Zero Trust Free, email OTP or Google login, ≤10 users)
-  │  adds Cf-Access-Jwt-Assertion
-  ▼
  Worker "feather-crm"  (src/platform/cloudflare.ts = composition root)
   ├─ fetch  → Hono app (src/app.ts)
-  │     middleware: requestId → auth (verify Access JWT) → CSRF (Origin) → security headers
+  │     middleware: security headers → CSRF (Origin) → /sign-in* (public) → session cookie → routes
   │     routes/ (JSX pages + HTMX partials) → domain/ (pure rules) → ports/
   ├─ scheduled (cron "15 0 * * *" = 06:00 NPT) → jobs/daily.ts → domain/recurring.ts
   └─ static assets (public/: pico.css, htmx.min.js, pdf.js, fonts)
@@ -83,21 +81,23 @@ feather-crm/
 │  │  ├─ cloudflare.ts        # Worker entry: env → AppDeps; fetch + scheduled
 │  │  └─ node.ts              # M8 (self-host), not in MVP
 │  ├─ ports/                  # interfaces only: Db, FileStore, Mailer, Authenticator, Clock, Config
-│  ├─ adapters/               # d1.ts, s3.ts (Garage), memory.ts (tests), brevo.ts, access-jwt.ts
+│  ├─ adapters/               # d1.ts, s3.ts (Garage), memory.ts (tests), brevo.ts
 │  ├─ db/
 │  │  ├─ schema.ts            # Drizzle schema (single source of truth)
 │  │  └─ repo/*.ts            # small query modules per table group
 │  ├─ domain/                 # pure, no I/O: money.ts, words.ts, fy.ts, numbering.ts,
 │  │                          # invoice-state.ts, recurring.ts, format.ts, validate.ts
 │  ├─ routes/                 # clients.tsx, projects.tsx, files.tsx, invoices.tsx,
-│  │                          # schedules.tsx, settings.tsx, audit.tsx, dashboard.tsx
+│  │                          # schedules.tsx, settings.tsx, audit.tsx, dashboard.tsx,
+│  │                          # sign-in.tsx (public), users.tsx (admins)
 │  ├─ views/                  # layout.tsx, form helpers, tables
 │  ├─ pdf/render.ts           # pure renderer: DocumentSnapshot → Uint8Array (browser + tests)
 │  ├─ client/                 # browser code, own tsconfig (DOM); bundled to public/*.js
 │  │  ├─ upload.ts            # project files: raw PUT per file with progress
 │  │  └─ pdf.ts               # M4: fetch snapshot, render, PUT upload
 │  ├─ jobs/daily.ts           # runDailyJobs(deps, now)
-│  └─ audit.ts                # audit(deps, actor, entity, action, details)
+│  ├─ audit.ts                # audit(deps, actor, entity, action, details)
+│  └─ auth.ts                 # sessionAuthenticator: session cookie → User
 ├─ public/                    # static assets (vendored htmx, pico; built pdf.js; fonts)
 ├─ drizzle/                   # generated SQL migrations + 0001_triggers.sql (custom)
 ├─ test/                      # vitest (workers pool): unit + integration
@@ -129,7 +129,7 @@ interface AppDeps {
 | Db            | D1 via `drizzle-orm/d1`; `db.batch()`                                                        | `drizzle-orm/libsql` (local file or server), whose `db.batch()` is also one transaction. Same schema, migrations and triggers (plain SQLite) |
 | FileStore     | Garage on our VPS via the S3 API (`aws4fetch`); `noOverwrite` = HEAD check + `If-None-Match` | Same adapter (Garage next to the app), any S3 service, or local filesystem                                                                   |
 | Mailer        | Brevo HTTP API                                                                               | SMTP2GO HTTP, SMTP (Node), Cloudflare `send_email` (on Paid)                                                                                 |
-| Authenticator | Cloudflare Access JWT (`jose`, remote JWKS, `iss` + `aud` + `exp` + `nbf`)                   | Same, behind Cloudflare Tunnel; or forward-auth header from oauth2-proxy/Authelia                                                            |
+| Authenticator | Session cookie → `sessions` table (`src/auth.ts`, plain SQL, no platform API)                | The same code; sign-in links go through whichever `Mailer` is wired                                                                          |
 | Scheduler     | Cron Trigger → `scheduled`                                                                   | system cron → `node dist/job-daily.js`                                                                                                       |
 
 **Move-off-Cloudflare runbook (README):**
@@ -145,9 +145,10 @@ If Feather CRM is ever offered to other companies:
 
 - **Host on the Coolify VPS** (the M8 Node entry), with Cloudflare in front for DNS and proxying only. Workers Free is fine for one company; a SaaS would need Workers Paid (a payment method on Cloudflare, which we avoid) and D1 bindings are fixed at deploy time.
 - **One SQLite file per customer** (libSQL). The schema, triggers, numbering and immutability rules stay unchanged; no `tenant_id` columns. Migrations then run per file, and cross-customer reports need a separate step.
-- **New work, on any host:** customer sign-up and login (Cloudflare Access is staff login only), invitations, per-customer settings, logo and sender domain, subscription billing, data export, terms and privacy policy.
+- **Already in place:** sign-in links, sessions, users and roles live in the customer's own database, so one SQLite file per customer needs no shared user table. Each customer gets its own hostname (e.g. `acme.feather…`), which selects the file; the session cookie is host-only. App emails use the platform sender (`MAIL_FROM`), proformas the customer's sender from Settings.
+- **New work, on any host:** customer sign-up (creates the file and its first admin, as `pnpm user:add` does today), an owner role and billing contact, per-customer settings, logo and sender domain, subscription billing, data export, terms and privacy policy.
 - **Confirm with our tax advisor:** whether selling invoicing software in Nepal needs IRD approval when it only issues proformas.
-- Until then the MVP stays single-company; nothing in M1–M7 is built for tenants.
+- Until then the app stays single-company: no `tenant_id` columns and no tenant routing.
 
 ## 6. Data model
 
@@ -207,6 +208,10 @@ recurring_schedules: {
   discount_input_paisa DEFAULT 0, active DEFAULT 1, last_run_at?, created_by
 }
 audit_log: { id, at, actor_email, entity_type, entity_id, action, details_json }  -- append-only
+
+users:          { id, email UNIQUE (lower-case), name, role ('admin'|'member'), active, last_sign_in_at, created_by, timestamps }
+sign_in_tokens: { token_hash PK (SHA-256 of the emailed secret), user_id → users, created_at, expires_at (+15 min), used_at }
+sessions:       { id_hash PK (SHA-256 of the cookie secret), user_id → users, created_at, expires_at (+30 days) }
            INDEX (entity_type, entity_id), (at)
 ```
 
@@ -350,7 +355,7 @@ INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHER
 
 ## 11. Routes
 
-All routes require a verified Access identity. Mutations are `POST` (forms) or `PUT` (raw uploads) and pass the CSRF check. An "HTMX" route returns a partial when the `HX-Request` header is present, and a full page otherwise.
+All routes except `/sign-in*` and `/sign-out` require a session; without one, pages redirect to `/sign-in` (HTMX requests get 401 with `HX-Redirect`). `/users` is for admins only. Mutations are `POST` (forms) or `PUT` (raw uploads) and pass the CSRF check. An "HTMX" route returns a partial when the `HX-Request` header is present, and a full page otherwise.
 
 | Area                                | Pages (GET)                                                                                                                                                                                               | Actions                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -362,13 +367,21 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
 | Proformas                           | `/invoices?status=&client=`, `/invoices/new?client=&project=`, `/invoices/:id` (editor if draft, read-only otherwise), `/invoices/:id/document.json`, `/invoices/:id/pdf`, `/invoices/:id/send` (compose) | `POST /invoices`, `POST /invoices/:id` (save draft), `POST /invoices/:id/lines` (HTMX add row), `POST /invoices/:id/totals` (HTMX live totals), `POST /invoices/:id/delete`, `POST /invoices/:id/issue`, `PUT /invoices/:id/pdf`, `POST /invoices/:id/send`, `POST /invoices/:id/paid`, `POST /invoices/:id/convert`, `POST /invoices/:id/cancel`, `POST /invoices/:id/duplicate` |
 | Schedules                           | `/schedules`, `/schedules/new`, `/schedules/:id`                                                                                                                                                          | `POST /schedules`, `POST /schedules/:id`, `POST /schedules/:id/toggle`, `POST /schedules/:id/run` (create the next draft now)                                                                                                                                                                                                                                                     |
 | Settings                            | `/settings`, `GET /settings/logo`                                                                                                                                                                         | `POST /settings`, `PUT /settings/logo` (PNG/JPEG ≤ 1 MB), `POST /settings/counters` (raise next sequence)                                                                                                                                                                                                                                                                         |
+| Sign-in (public)                    | `/sign-in`, `/sign-in/verify?token=` (shows a button only)                                                                                                                                                | `POST /sign-in` (email a link), `POST /sign-in/verify` (use the link, set the cookie), `POST /sign-out`                                                                                                                                                                                                                                                                           |
+| Users (admins)                      | `/users`                                                                                                                                                                                                  | `POST /users` (add), `POST /users/:id` (`make_admin`, `make_member`, `deactivate`, `reactivate`)                                                                                                                                                                                                                                                                                  |
 | Audit                               | `/audit?entity=&id=`                                                                                                                                                                                      | —                                                                                                                                                                                                                                                                                                                                                                                 |
-| Static                              | `/assets/*` (Workers static assets, served after Access)                                                                                                                                                  | —                                                                                                                                                                                                                                                                                                                                                                                 |
+| Static                              | `/assets/*` (Workers static assets, public: no data in them)                                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## 12. Security
 
-- **Authentication:** Access in front of the whole hostname, and the Worker verifies `Cf-Access-Jwt-Assertion` on every request (JWKS cached per isolate; `iss` = team domain, `aud` = app AUD tag). There is no fallback to the email header. Local dev uses a fake `Authenticator` enabled only by `ENVIRONMENT=development` in `.dev.vars`; it is never in `wrangler.jsonc`.
-- **CSRF:** Hono `csrf()` (Origin / Sec-Fetch-Site must match `APP_URL`) on all non-GET requests. The Access cookie is SameSite=Lax.
+- **Authentication: emailed single-use links** (`src/routes/sign-in.tsx`, rules in `src/domain/auth.ts`).
+  - Only listed, active users get a link; the page answers the same for any address, so it does not reveal who has an account. At most 5 links per user per hour.
+  - A link is a 256-bit random secret, stored only as its SHA-256 hash, valid 15 minutes and once. Opening it shows a button; only the `POST` uses it, so mail scanners that fetch links cannot use them up.
+  - The session cookie `feather_session` is another 256-bit secret (hash stored), `HttpOnly; Secure; SameSite=Lax; Path=/`, 30 days. Sign-out deletes the session; the daily job deletes expired sessions and day-old links.
+  - Passwords are avoided on purpose: a proper password hash does not fit the 10 ms CPU limit of Workers Free, while SHA-256 of a random secret costs microseconds.
+  - Roles: `admin` manages users, `member` uses everything else. At least one active admin always remains (guarded in the `UPDATE`). Deactivating a user deletes their sessions.
+  - The first admin: `pnpm user:add <email> --admin --remote` (or `--local`). Local dev without `BREVO_API_KEY` prints the email, link included, in the `pnpm dev` terminal.
+- **CSRF:** Origin (or `Sec-Fetch-Site: same-origin`) must match `APP_URL` on all non-GET requests, sign-in included. The session cookie is SameSite=Lax.
 - **Output escaping:** Hono JSX escapes everything; `raw()` is banned by an ESLint rule.
 - **Headers:** CSP `default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - **Uploads:**
@@ -377,7 +390,7 @@ All routes require a verified Access identity. Mutations are `POST` (forms) or `
   - The filename is sanitised. Downloads are always served as attachments.
 - **Storage:** Garage bucket without website or anonymous access; one access key scoped to this bucket only, stored as Worker secrets; S3 API only over HTTPS through Coolify's proxy. Users never get storage URLs: everything goes through the Worker.
 - **VPS dependency:** if the VPS is down, pages and data keep working; uploads, downloads and PDF storage show a clear error and can be retried.
-- **Secrets** (only via `wrangler secret put`): `BREVO_API_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Plain variables: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `APP_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`.
+- **Secrets** (only via `wrangler secret put`): `BREVO_API_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Plain variables: `APP_URL`, `MAIL_FROM`, `MAIL_FROM_NAME` (sender of sign-in emails), `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`.
 - **"Tax Invoice":**
   - A test greps `src/` and `public/` for /tax\s*invoice/i outside the allowed note text and field labels ("Tax invoice no.", "Tax invoice date").
   - Rendered PDF text is checked to contain "PROFORMA INVOICE" and never the title "TAX INVOICE".
@@ -462,14 +475,14 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
   - Dashboard: unpaid proformas (issued/sent with total and age), active projects, next 30 days of recurring drafts.
   - `backup.yml` produces an encrypted dump on Drive and a restore is rehearsed once.
   - `ci.yml` deploys `main` after checks.
-  - The app is live at `crm.merodream.com` behind Access; the definition-of-done checklist is ticked.
+  - The app is live at `crm.merodream.com` with sign-in links; the definition-of-done checklist is ticked.
 
 **M8 Self-host (optional, post-MVP)**
 
 - Work: Node entry; libSQL/SQLite adapter; S3/local `FileStore`; SMTP mailer; server-side PDF option; Dockerfile + compose; system-cron job.
 - Acceptance: the same test suite passes against the Node adapters; a restored backup runs locally in Docker.
 
-**Phase 3 handover:** README from zero (Cloudflare account, Access app, D1 creation, Garage on Coolify (bucket, key, HTTPS), secrets, Brevo domain DNS SPF/DKIM/DMARC, deploy, restore), known limitations, and what a future IRD-certified tax-invoice module needs (separate `tax_invoices` table and numbering, IRD bill format, CBMS real-time sync with retry queue, sales register, approval by the tax office). Items to "confirm with our tax advisor" are listed there.
+**Phase 3 handover:** README from zero (Cloudflare account, first admin user, D1 creation, Garage on Coolify (bucket, key, HTTPS), secrets, Brevo domain DNS SPF/DKIM/DMARC, deploy, restore), known limitations, and what a future IRD-certified tax-invoice module needs (separate `tax_invoices` table and numbering, IRD bill format, CBMS real-time sync with retry queue, sales register, approval by the tax office). Items to "confirm with our tax advisor" are listed there.
 
 **Size target:** the brief asks for about 2,500 lines of application code (excluding tests and generated migrations). Actual: 1,406 after M1, about 3,000 after M3, 5,251 after M4 (the proforma editor, issue, browser PDF and upload checks), 6,968 after M7 (plus 213 lines of backup scripts). The count is reported at each milestone.
 
@@ -480,7 +493,7 @@ Every milestone: business-rule tests first, implement, `pnpm check` (typecheck +
 - To finish M7 (deploy), in this order:
   1. A GitHub repository (private) for CI, and permission to push `main` to it.
   2. GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts edit, D1 edit, Workers Routes / custom domains for merodream.com), `CLOUDFLARE_ACCOUNT_ID`, `AGE_RECIPIENT` (an age public key whose private key is kept offline), `RCLONE_CONFIG` (remotes `gdrive` and `garage`).
-  3. A Cloudflare Access application for `crm.merodream.com` (who may sign in), then `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `wrangler.jsonc`.
+  3. ~~A Cloudflare Access application~~ (its Free plan needs a card): replaced by sign-in links. After the deploy: `pnpm user:add <the company's admin email> --admin --remote`.
   4. Garage on the VPS at an HTTPS hostname: `S3_ENDPOINT` in `wrangler.jsonc`, and the `S3_*` keys and `BREVO_API_KEY` (rotated) as Worker secrets.
   5. Production Settings after the first deploy: company details, sender `billing@crm.merodream.com`, Reply-to, approver email.
 - The original logo as PNG (≥ 400 px); the one in `spikes/assets` is cut from the sample PDF.
