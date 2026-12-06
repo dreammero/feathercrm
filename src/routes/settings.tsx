@@ -6,6 +6,7 @@ import { loadSettings } from '../db/repo/settings.ts';
 import { DATE_STYLES, invoiceCounters, settings } from '../db/schema.ts';
 import { todayNpt } from '../domain/clock.ts';
 import { fyOf, isFyLabel } from '../domain/fy.ts';
+import { imageKind, MAX_IMAGE_BYTES } from '../domain/images.ts';
 import { parseNumberFormat } from '../domain/numbering.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { Checkbox, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
@@ -43,8 +44,6 @@ type ImageColumn = (typeof IMAGES)[ImageName]['column'];
 const isImage = (name: string): name is ImageName => Object.hasOwn(IMAGES, name);
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-const MAX_IMAGE_BYTES = 1024 * 1024;
-
 /** Database row → form field values (form names are the snake_case column names). */
 function toForm(row: SettingsRow): FormValues {
   const s = (v: string | null) => v ?? '';
@@ -457,10 +456,3 @@ export const settingsRoutes = new Hono<AppEnv>()
     if (!file) return c.notFound();
     return c.body(file.body, 200, { 'content-type': file.contentType, 'cache-control': 'private, max-age=300' });
   });
-
-function imageKind(b: Uint8Array): { ext: 'png' | 'jpg'; type: string } | null {
-  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (png.every((v, i) => b[i] === v)) return { ext: 'png', type: 'image/png' };
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: 'jpg', type: 'image/jpeg' };
-  return null;
-}

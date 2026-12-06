@@ -5,11 +5,12 @@ import { contactsOf, getClient, getContact, listClients, type Client, type Conta
 import { listProjects, type ProjectWithClient } from '../db/repo/projects.ts';
 import { clients, contacts } from '../db/schema.ts';
 import { ulid } from '../domain/ids.ts';
+import { imageKind, MAX_IMAGE_BYTES } from '../domain/images.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { Checkbox, emptyForm, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
-import { Avatar, PageHead, StatusPill } from '../views/ui.tsx';
+import { Avatar, clientLogoSrc, PageHead, StatusPill } from '../views/ui.tsx';
 import { DataTable, EmptyRow, SelectCell } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 import { ProjectTable } from './projects.tsx';
@@ -71,7 +72,7 @@ function ClientRows(p: { rows: Client[] }) {
             <SelectCell label={`Select ${c.name}`} />
             <td>
               <a href={`/clients/${c.id}`} class="row-link with-avatar">
-                <Avatar name={c.name} size="sm" />
+                <Avatar name={c.name} logo={clientLogoSrc(c.id, c.logoKey)} size="sm" />
                 {c.name}
               </a>
             </td>
@@ -282,7 +283,11 @@ function ClientDetail(p: { client: Client; contacts: ContactsProps; projects: Pr
   const c = p.client;
   return (
     <>
-      <PageHead title={c.name} crumbs={[['Clients', '/clients']]} avatar={<Avatar name={c.name} size="lg" />}>
+      <PageHead
+        title={c.name}
+        crumbs={[['Clients', '/clients']]}
+        avatar={<Avatar name={c.name} logo={clientLogoSrc(c.id, c.logoKey)} size="lg" />}
+      >
         {!c.archivedAt && (
           <a href={`/invoices/new?client=${c.id}`} role="button">
             New proforma
@@ -372,6 +377,66 @@ function clearOtherBilling(c: Ctx, clientId: string, contactId: string, becomesB
     );
 }
 
+function LogoUpload(p: { client: Client; error?: string }) {
+  const c = p.client;
+  return (
+    <section class="image-upload logo-upload" id="logo" aria-labelledby="logo-h">
+      <h2 id="logo-h">Logo</h2>
+      <div class="logo-upload__row">
+        <Avatar name={c.name} logo={clientLogoSrc(c.id, c.logoKey)} size="lg" />
+        <form method="post" action={`/clients/${c.id}/logo`} enctype="multipart/form-data">
+          <label>
+            <small>PNG or JPEG, at most 1 MB. A square logo fits best. Without one, the initials show.</small>
+            <input
+              type="file"
+              name="logo"
+              accept="image/png,image/jpeg"
+              required
+              aria-label="Logo file"
+              aria-invalid={p.error ? 'true' : undefined}
+              aria-describedby={p.error ? 'logo-error' : undefined}
+            />
+            {p.error && (
+              <small id="logo-error" class="field-error">
+                {p.error}
+              </small>
+            )}
+          </label>
+          <div class="logo-upload__actions">
+            <button type="submit" class="secondary">
+              {c.logoKey ? 'Replace logo' : 'Upload logo'}
+            </button>
+            {c.logoKey && (
+              <button type="submit" class="link-button" formaction={`/clients/${c.id}/logo/delete`} formnovalidate>
+                Remove
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+function editPage(c: Ctx, client: Client, form: FormState, opts: { logoError?: string } = {}, status: 200 | 422 = 200) {
+  return render(
+    c,
+    `Edit ${client.name}`,
+    <>
+      <PageHead
+        title="Edit client"
+        crumbs={[
+          ['Clients', '/clients'],
+          [client.name, `/clients/${client.id}`],
+        ]}
+      />
+      <LogoUpload client={client} error={opts.logoError} />
+      <ClientForm form={form} action={`/clients/${client.id}`} submit="Save client" cancel={`/clients/${client.id}`} />
+    </>,
+    status,
+  );
+}
+
 export const clientRoutes = new Hono<AppEnv>()
   .get('/clients', async (c) => {
     const q = (c.req.query('q') ?? '').trim();
@@ -419,46 +484,14 @@ export const clientRoutes = new Hono<AppEnv>()
   .get('/clients/:id/edit', async (c) => {
     const client = await getClient(c.get('deps').db, c.req.param('id'));
     if (!client) return c.notFound();
-    return render(
-      c,
-      `Edit ${client.name}`,
-      <>
-        <PageHead
-          title="Edit client"
-          crumbs={[
-            ['Clients', '/clients'],
-            [client.name, `/clients/${client.id}`],
-          ]}
-        />
-        <ClientForm
-          form={emptyForm(clientToForm(client))}
-          action={`/clients/${client.id}`}
-          submit="Save client"
-          cancel={`/clients/${client.id}`}
-        />
-      </>,
-    );
+    return editPage(c, client, emptyForm(clientToForm(client)));
   })
   .post('/clients/:id', async (c) => {
     const deps = c.get('deps');
     const client = await getClient(deps.db, c.req.param('id'));
     if (!client) return c.notFound();
     const { data, form } = parseClient(formValues(await c.req.parseBody()));
-    if (!data) {
-      const body = (
-        <>
-          <PageHead
-            title="Edit client"
-            crumbs={[
-              ['Clients', '/clients'],
-              [client.name, `/clients/${client.id}`],
-            ]}
-          />
-          <ClientForm form={form} action={`/clients/${client.id}`} submit="Save client" cancel={`/clients/${client.id}`} />
-        </>
-      );
-      return render(c, `Edit ${client.name}`, body, 422);
-    }
+    if (!data) return editPage(c, client, form, {}, 422);
     const changes = changedFields(clientToForm(client), clientToForm({ ...client, ...data }));
     if (Object.keys(changes).length) {
       await deps.db.batch([
@@ -487,6 +520,51 @@ export const clientRoutes = new Hono<AppEnv>()
       ]);
     }
     return c.redirect(`/clients/${client.id}`, 303);
+  })
+  .post('/clients/:id/logo', async (c) => {
+    const deps = c.get('deps');
+    const client = await getClient(deps.db, c.req.param('id'));
+    if (!client) return c.notFound();
+    const fail = (logoError: string) => editPage(c, client, emptyForm(clientToForm(client)), { logoError }, 422);
+    const file = Object.values(await c.req.parseBody()).find((v) => v instanceof File);
+    if (!(file instanceof File)) return fail('Choose a PNG or JPEG image.');
+    if (file.size > MAX_IMAGE_BYTES) return fail('The logo must be at most 1 MB.');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const kind = imageKind(bytes);
+    if (!kind) return fail('Upload a PNG or JPEG image.');
+    // A new key per upload, so a browser holding the old logo never shows it for the new one.
+    const key = `clients/${client.id}/logo-${ulid()}.${kind.ext}`;
+    await deps.files.put(key, bytes, { contentType: kind.type });
+    await deps.db.batch([
+      deps.db.update(clients).set({ logoKey: key, updatedAt: deps.clock.now().toISOString() }).where(eq(clients.id, client.id)),
+      auditEntry(deps, c.get('user').email, 'client', client.id, 'upload_logo', { key, bytes: bytes.length }),
+    ]);
+    if (client.logoKey) await deps.files.delete(client.logoKey);
+    return c.redirect(`/clients/${client.id}/edit#logo`, 303);
+  })
+  .post('/clients/:id/logo/delete', async (c) => {
+    const deps = c.get('deps');
+    const client = await getClient(deps.db, c.req.param('id'));
+    if (!client) return c.notFound();
+    if (client.logoKey) {
+      await deps.db.batch([
+        deps.db
+          .update(clients)
+          .set({ logoKey: null, updatedAt: deps.clock.now().toISOString() })
+          .where(eq(clients.id, client.id)),
+        auditEntry(deps, c.get('user').email, 'client', client.id, 'remove_logo', { key: client.logoKey }),
+      ]);
+      await deps.files.delete(client.logoKey);
+    }
+    return c.redirect(`/clients/${client.id}/edit#logo`, 303);
+  })
+  .get('/clients/:id/logo', async (c) => {
+    const deps = c.get('deps');
+    const client = await getClient(deps.db, c.req.param('id'));
+    const file = client?.logoKey ? await deps.files.get(client.logoKey) : null;
+    if (!file) return c.notFound();
+    // The URL carries the key's file name, so the browser may keep it for a day.
+    return c.body(file.body, 200, { 'content-type': file.contentType, 'cache-control': 'private, max-age=86400' });
   })
   .post('/clients/:id/contacts', async (c) => {
     const deps = c.get('deps');

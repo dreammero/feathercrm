@@ -1,0 +1,1 @@
+ALTER TABLE `clients` ADD `logo_key` text;

@@ -191,7 +191,7 @@ details summary[role='button']::after {
   height: 120px;
   margin-bottom: 0.75rem;
   border-radius: var(--r-md);
-  background: #ffffff;
+  background: var(--fe-logo-plate);
   box-shadow: inset 0 0 0 1px var(--line);
   color: #5b6873;
   font-size: 0.875rem;
@@ -209,4 +209,35 @@ details summary[role='button']::after {
 }
 .upload button {
   width: auto;
+}
+
+/* Client logo on the edit page: the avatar as it shows everywhere, then the upload. */
+.logo-upload {
+  margin-bottom: 1.5rem;
+}
+.logo-upload h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+.logo-upload__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 1.25rem;
+}
+.logo-upload__row > form {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+.logo-upload__row input[type='file'] {
+  margin-bottom: 0.5rem;
+}
+.logo-upload__actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.logo-upload__actions > button {
+  width: auto;
+  margin: 0;
 }

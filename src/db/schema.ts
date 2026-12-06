@@ -72,6 +72,8 @@ export const clients = sqliteTable(
     phone: text('phone'),
     website: text('website'),
     notes: text('notes'),
+    /** Object key of the uploaded logo shown as the client's avatar (PNG or JPEG). */
+    logoKey: text('logo_key'),
     archivedAt: text('archived_at'),
     ...timestamps,
   },

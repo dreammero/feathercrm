@@ -4,6 +4,7 @@ import { activeClients } from '../src/db/repo/clients.ts';
 import { d1Db } from '../src/adapters/d1.ts';
 import { testApp, USER } from './helpers.ts';
 import { avatarHue, initials } from '../src/views/ui.tsx';
+import { memoryFileStore } from '../src/adapters/memory.ts';
 
 const HX = { 'hx-request': 'true' };
 let n = 0;
@@ -226,5 +227,94 @@ describe('client avatars', () => {
     const id = res.headers.get('location')?.split('/').pop() ?? '';
     expect(await (await t.request('/clients')).text()).toMatch(/class="client-avatar[^"]*"[^>]*>AL</);
     expect(await (await t.request(`/clients/${id}`)).text()).toMatch(/class="client-avatar[^"]*"[^>]*>AL</);
+  });
+});
+
+describe('client logos', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 4, 5, 6]);
+  const logoForm = (bytes: Uint8Array | string, name = 'logo.png') => {
+    const form = new FormData();
+    form.set('logo', new File([bytes], name));
+    return form;
+  };
+  const logoKey = (id: string) =>
+    env.DB.prepare('SELECT logo_key FROM clients WHERE id = ?')
+      .bind(id)
+      .first<{ logo_key: string | null }>()
+      .then((r) => r?.logo_key ?? null);
+  const logoAudits = (id: string) =>
+    env.DB.prepare(
+      `SELECT action FROM audit_log WHERE entity_type = 'client' AND entity_id = ? AND action LIKE '%logo' ORDER BY at, id`,
+    )
+      .bind(id)
+      .all<{ action: string }>()
+      .then((r) => r.results.map((a) => a.action));
+
+  async function withClient() {
+    const t = testApp();
+    const res = await t.post('/clients', { name: 'Logo Lakeside Bakery', address: 'Pokhara' });
+    return { ...t, id: res.headers.get('location')?.split('/').pop() ?? '' };
+  }
+
+  it('stores a PNG or JPEG under the client, serves it, and shows it as the avatar', async () => {
+    const t = await withClient();
+    const res = await t.request(`/clients/${t.id}/logo`, { method: 'POST', body: logoForm(PNG) });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`/clients/${t.id}/edit#logo`);
+    const key = await logoKey(t.id);
+    expect(key).toMatch(new RegExp(`^clients/${t.id}/logo-[0-9A-Z]{26}\\.png$`));
+    const served = await t.request(`/clients/${t.id}/logo`);
+    expect(served.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(PNG);
+    for (const page of ['/clients', `/clients/${t.id}`])
+      expect(await (await t.request(page)).text()).toMatch(
+        new RegExp(`<img[^>]*class="client-avatar[^"]*"[^>]*src="/clients/${t.id}/logo\\?v=`),
+      );
+    expect(await logoAudits(t.id)).toEqual(['upload_logo']);
+  });
+
+  it('replaces the stored logo, deleting the old object, and removes it back to initials', async () => {
+    const files = memoryFileStore();
+    const t = testApp({ files });
+    const created = await t.post('/clients', { name: 'Logo Replace Co', address: 'Pokhara' });
+    const id = created.headers.get('location')?.split('/').pop() ?? '';
+    await t.request(`/clients/${id}/logo`, { method: 'POST', body: logoForm(PNG) });
+    const first = await logoKey(id);
+    await t.request(`/clients/${id}/logo`, { method: 'POST', body: logoForm(JPG, 'logo.jpg') });
+    const second = await logoKey(id);
+    expect(second).toMatch(/\.jpg$/);
+    expect(files.keys()).not.toContain(first);
+    expect(files.keys()).toContain(second);
+    expect((await t.post(`/clients/${id}/logo/delete`, {})).status).toBe(303);
+    expect(await logoKey(id)).toBeNull();
+    expect(files.keys()).not.toContain(second);
+    expect((await t.request(`/clients/${id}/logo`)).status).toBe(404);
+    expect(await (await t.request(`/clients/${id}`)).text()).toMatch(/class="client-avatar[^"]*"[^>]*>LR</);
+    expect(await logoAudits(id)).toEqual(['upload_logo', 'upload_logo', 'remove_logo']);
+  });
+
+  it('refuses files that are not PNG or JPEG, or over 1 MB, and stores nothing', async () => {
+    const files = memoryFileStore();
+    const t = testApp({ files });
+    const created = await t.post('/clients', { name: 'Logo Refused', address: 'Pokhara' });
+    const id = created.headers.get('location')?.split('/').pop() ?? '';
+    const svg = await t.request(`/clients/${id}/logo`, { method: 'POST', body: logoForm('<svg/>', 'logo.svg') });
+    expect(svg.status).toBe(422);
+    expect(await svg.text()).toContain('Upload a PNG or JPEG image.');
+    const big = new Uint8Array(1024 * 1024 + 1);
+    big.set(PNG);
+    const tooBig = await t.request(`/clients/${id}/logo`, { method: 'POST', body: logoForm(big) });
+    expect(tooBig.status).toBe(422);
+    expect(await tooBig.text()).toContain('at most 1 MB');
+    expect(await logoKey(id)).toBeNull();
+    expect(files.keys().filter((k) => k.startsWith('clients/'))).toEqual([]);
+  });
+
+  it('offers the upload on the edit page', async () => {
+    const t = await withClient();
+    const html = await (await t.request(`/clients/${t.id}/edit`)).text();
+    expect(html).toContain(`action="/clients/${t.id}/logo"`);
+    expect(html).toContain('enctype="multipart/form-data"');
   });
 });

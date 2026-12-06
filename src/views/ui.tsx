@@ -140,10 +140,22 @@ export function initials(name: string): string {
   return firsts.slice(0, 2).join('').toUpperCase() || '?';
 }
 
-/** A client's initials on its hue. Decorative: the name is always written beside it. */
-export function Avatar(p: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+/** Where a client's uploaded logo is served; the object key's file name busts the cache when it changes. */
+export function clientLogoSrc(clientId: string, logoKey: string | null | undefined): string | undefined {
+  if (!logoKey) return undefined;
+  return `/clients/${clientId}/logo?v=${encodeURIComponent(logoKey.split('/').pop() ?? '')}`;
+}
+
+/**
+ * A client's uploaded logo, or else its initials on its hue.
+ * Decorative: the name is always written beside it.
+ */
+export function Avatar(p: { name: string; logo?: string; size?: 'sm' | 'md' | 'lg' }) {
+  const size = `client-avatar--${p.size ?? 'md'}`;
+  if (p.logo)
+    return <img class={`client-avatar client-avatar--logo ${size}`} src={p.logo} alt="" loading="lazy" decoding="async" />;
   return (
-    <span class={`client-avatar client-avatar--${avatarHue(p.name)} client-avatar--${p.size ?? 'md'}`} aria-hidden="true">
+    <span class={`client-avatar client-avatar--${avatarHue(p.name)} ${size}`} aria-hidden="true">
       {initials(p.name)}
     </span>
   );

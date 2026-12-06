@@ -242,6 +242,7 @@ function insertStatements(c: Ctx, table: 'clients' | 'projects', rows: { id: str
               phone: field('phone').as('phone'),
               website: field('website').as('website'),
               notes: field('notes').as('notes'),
+              logoKey: sql<null>`NULL`.as('logo_key'),
               archivedAt: sql<null>`NULL`.as('archived_at'),
               ...stamps,
             })

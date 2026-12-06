@@ -248,7 +248,6 @@ function Hero() {
               See the product
             </a>
           </div>
-          <p class="hero__fine">{PRICE} · Sign in with an emailed link, no passwords</p>
           <div class="hero__window">
             <Img
               name="hero-app"

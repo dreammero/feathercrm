@@ -17,7 +17,7 @@ import { changedFields, FormReader, formValues, type FormValues } from '../domai
 import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
-import { Avatar, avatarHue, PageHead, StatusPill } from '../views/ui.tsx';
+import { Avatar, avatarHue, clientLogoSrc, PageHead, StatusPill } from '../views/ui.tsx';
 import { DataTable, EmptyRow, SelectCell, ToolbarSelect, type Column } from '../views/table.tsx';
 import { formatDateShort } from '../domain/format.ts';
 import type { AppEnv } from './env.ts';
@@ -196,7 +196,7 @@ function Folder(p: { project: ProjectFolder }) {
           </span>
           <span class="folder-name">{f.name}</span>
           <span class="folder-client">
-            <Avatar name={f.clientName} size="sm" />
+            <Avatar name={f.clientName} logo={clientLogoSrc(f.clientId, f.clientLogoKey)} size="sm" />
             {f.clientName}
             {f.clientArchived && ' (archived)'}
           </span>

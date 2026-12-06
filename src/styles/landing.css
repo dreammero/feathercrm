@@ -171,6 +171,8 @@ main > .hero--panel {
   flex-direction: column;
   align-items: center;
   height: 100%;
+  /* Air between the panel's top edge and the headline: 32px on a phone, up to 72px on a wide screen. */
+  padding-top: clamp(var(--s-6), 5vh, 72px);
   text-align: center;
 }
 .hero--panel h1 {
@@ -185,11 +187,6 @@ main > .hero--panel {
 .hero--panel .btn-row {
   justify-content: center;
   margin-top: var(--s-6);
-}
-.hero__fine {
-  margin-top: var(--s-4);
-  color: var(--muted);
-  font-size: var(--t-small);
 }
 .hero__window {
   flex: 1 1 0;

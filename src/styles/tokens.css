@@ -35,6 +35,8 @@
   --fe-sand-hover: light-dark(#e9e5dc, #121a22);
   --fe-canvas: light-dark(#fbfaf7, #0e151c);
   --fe-paper: light-dark(#ffffff, #141d26);
+  /* Behind uploaded logos in both themes: logos are drawn for white. */
+  --fe-logo-plate: #ffffff;
   --fe-paper-hover: light-dark(#f7f5f0, #1a2530);
 
   --fe-ink: light-dark(#0b1d2c, #eaf0f3);

@@ -3,12 +3,13 @@ import type { Db } from '../../ports/index.ts';
 import { clients, invoices, projectFiles, projects, type PROJECT_STATUSES } from '../schema.ts';
 
 export type Project = typeof projects.$inferSelect;
-export type ProjectWithClient = Project & { clientName: string; clientArchived: boolean };
+export type ProjectWithClient = Project & { clientName: string; clientLogoKey: string | null; clientArchived: boolean };
 export type ProjectFile = typeof projectFiles.$inferSelect;
 
 const withClient = {
   ...getTableColumns(projects),
   clientName: clients.name,
+  clientLogoKey: clients.logoKey,
   clientArchived: sql<boolean>`${clients.archivedAt} IS NOT NULL`.mapWith(Boolean),
 };
 

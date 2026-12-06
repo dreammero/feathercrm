@@ -232,7 +232,7 @@ h3 {
   font-weight: 600;
   line-height: 1.3;
 }
-main section:not(.card, .panel) > h2,
+main section:not(.card, .panel, .image-upload) > h2,
 main > form > h2 {
   margin-top: 2.5rem;
 }

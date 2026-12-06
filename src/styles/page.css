@@ -418,10 +418,24 @@ td .status {
   background: var(--fe-sun-soft);
   color: var(--fe-sun-ink);
 }
+/* A logo sits on a white plate with a hairline in both themes, so white and transparent logos keep their edge. */
+.client-avatar--logo {
+  display: block;
+  box-sizing: border-box;
+  object-fit: contain;
+  padding: 3px;
+  background: var(--fe-logo-plate);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.client-avatar--logo.client-avatar--lg {
+  padding: 6px;
+}
 .row-link.with-avatar {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  /* An image first would put the box's baseline at its bottom edge and make the row taller. */
+  vertical-align: middle;
 }
 .page-title-row {
   display: flex;
