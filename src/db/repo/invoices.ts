@@ -117,7 +117,7 @@ export function sellerSnapshot(s: typeof settings.$inferSelect): SellerSnapshot 
     bankAccountNumber: s.bankAccountNumber,
     brandColor: s.brandColor,
     indianGrouping: s.indianGrouping,
-    showBsDate: s.showBsDate,
+    dateStyle: s.dateStyle,
   };
 }
 

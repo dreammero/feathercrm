@@ -163,13 +163,13 @@ Conventions:
 settings: {
   id: integer PK CHECK (id = 1),
   company_name, registration_no, pan_vat?, address_line /* header line */, address, email, phone?, website?,
-  logo_key?, brand_color DEFAULT '#B57EDC',
+  logo_key?, signature_key?, stamp_key?, payment_qr_key?, brand_color DEFAULT '#B57EDC',
   bank_name, bank_branch, bank_account_holder, bank_account_number,
   number_format DEFAULT 'PI-{FY}-{SEQ:4}',
   default_note DEFAULT 'This is a proforma invoice only. Tax invoice will be provided later once the transaction is successful.',
   email_subject_template, email_body_template, mail_from_email, mail_from_name, reply_to?,
   approver_email, default_vat_bps DEFAULT 1300, default_due_days?, default_lead_days DEFAULT 15,
-  show_bs_date DEFAULT 0, indian_grouping DEFAULT 1, updated_by
+  date_style ('ad'|'bs'|'both') DEFAULT 'ad', indian_grouping DEFAULT 1, updated_by
 }
 clients:   { id, name, address, pan_vat?, billing_email?, phone?, website?, notes?, archived_at? }
 contacts:  { id, client_id → clients, name, email?, phone?, role?, is_billing DEFAULT 0 }
@@ -329,14 +329,16 @@ INSERT INTO audit_log (...) SELECT ... WHERE EXISTS (SELECT 1 FROM invoices WHER
 3. The server checks: status ≠ draft, body ≤ 2 MB, starts with `%PDF-`, carries `/FeatherNumber (<number>)` in its info dictionary (a plain string the renderer writes, since subset-font text is not searchable), and computes SHA-256 (WebCrypto).
 4. **The database is the lock, not the storage.** Garage 2.6 ignores `If-None-Match` on PUT (it overwrites; verified with `pnpm s3:smoke`), so the route first claims the PDF with `UPDATE invoices SET pdf_key = 'invoices/{FY}/{number}.pdf', pdf_sha256 = :hash WHERE id = :id AND pdf_key IS NULL` (atomic in D1; the trigger makes both fields write-once). Only the request that changed one row writes the object.
 5. If the claim succeeded but the object write failed, or the claim was already taken and the object is missing, "Generate PDF" retries: the server re-renders nothing, it accepts an upload only if its SHA-256 equals the claimed `pdf_sha256` (rendering is deterministic). Sending is disabled until the object exists.
-6. Draft preview uses the same renderer with a "DRAFT – NOT ISSUED" watermark and no number; nothing is uploaded.
+6. Draft preview uses the same renderer with a "DRAFT – NOT ISSUED" watermark and no number; nothing is uploaded. The preview tab shows "Preparing the preview…" with each step (save, load, render) until the PDF replaces it.
+
+**Layout** (the CDMS-Evaluer sample of 2083-06-19, A4 with equal margins): logo left and the company block centred beside it (name, registration no., PAN/VAT, address with the company email); "PROFORMA INVOICE" in grey on the right; "To:" with the client; a two-column table of INVOICE NO., INVOICE DATE, DUE DATE (if any) and CUSTOMER PAN (if the client has one); the items in the brand colour, the service period and reference under each description (a web address is a blue link); totals with "In Words"; "Authorized By:" with the signature and stamp images (or blank Sign/Stamp lines); the note; a box with the bank details and, when set, the payment QR. Dates print in the Settings date style: AD ("October 5, 2026"), BS ("Ashwin 19, 2083", periods as 2083-06-31) or AD with BS.
 
 **Known limitation (README):** the server trusts the browser-rendered PDF beyond the checks above. On Workers Paid or self-hosted, the server can render it instead (same `render.ts`); that is a configuration switch, not a redesign.
 
 **Also for the README (known limitations):**
 
 - The embedded Arimo fonts are a Latin subset: names or descriptions in Devanagari cannot be printed in the PDF.
-- The logo is not part of the frozen snapshot. If it changes after issue, a "Generate PDF" retry renders different bytes and is refused; the HTML view and the stored PDF are unaffected.
+- The logo, signature, stamp and payment QR are not part of the frozen snapshot. If one changes after issue, a "Generate PDF" retry renders different bytes and is refused; the HTML view and the stored PDF are unaffected.
 - `public/pdf.js` (pdf-lib + fontkit) is about 1.4 MB minified; it loads only on proforma pages and is cached.
 
 ## 10. Recurring proformas

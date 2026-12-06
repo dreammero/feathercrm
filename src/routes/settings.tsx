@@ -3,20 +3,46 @@ import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { auditEntry } from '../audit.ts';
 import { loadSettings } from '../db/repo/settings.ts';
-import { invoiceCounters, settings } from '../db/schema.ts';
+import { DATE_STYLES, invoiceCounters, settings } from '../db/schema.ts';
 import { todayNpt } from '../domain/clock.ts';
 import { fyOf, isFyLabel } from '../domain/fy.ts';
 import { parseNumberFormat } from '../domain/numbering.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
-import { Checkbox, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
+import { Checkbox, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
 import { Notice, render } from '../views/layout.tsx';
 import type { AppEnv } from './env.ts';
 
 type SettingsRow = typeof settings.$inferSelect;
-type SettingsPatch = Omit<SettingsRow, 'id' | 'logoKey' | 'createdAt' | 'updatedAt' | 'updatedBy'>;
+type SettingsPatch = Omit<SettingsRow, 'id' | ImageColumn | 'createdAt' | 'updatedAt' | 'updatedBy'>;
+
+/** Images printed on the proforma, each one object in storage: settings/{name}.{png|jpg}. */
+const IMAGES = {
+  logo: { column: 'logoKey', title: 'Logo', noun: 'logo', hint: 'Square, at least 400 px.' },
+  signature: {
+    column: 'signatureKey',
+    title: 'Signature',
+    noun: 'signature',
+    hint: 'Printed next to "Authorized By:". A PNG with a transparent background looks best.',
+  },
+  stamp: {
+    column: 'stampKey',
+    title: 'Stamp',
+    noun: 'stamp',
+    hint: 'Printed next to the signature. A PNG with a transparent background looks best.',
+  },
+  'payment-qr': {
+    column: 'paymentQrKey',
+    title: 'Payment QR',
+    noun: 'payment QR',
+    hint: 'Printed beside the bank details, e.g. your Fonepay merchant QR.',
+  },
+} as const;
+type ImageName = keyof typeof IMAGES;
+type ImageColumn = (typeof IMAGES)[ImageName]['column'];
+const isImage = (name: string): name is ImageName => Object.hasOwn(IMAGES, name);
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-const MAX_LOGO_BYTES = 1024 * 1024;
+const MAX_IMAGE_BYTES = 1024 * 1024;
 
 /** Database row → form field values (form names are the snake_case column names). */
 function toForm(row: SettingsRow): FormValues {
@@ -45,7 +71,7 @@ function toForm(row: SettingsRow): FormValues {
     default_vat_percent: String(row.defaultVatBps / 100),
     default_due_days: row.defaultDueDays === null ? '' : String(row.defaultDueDays),
     default_lead_days: String(row.defaultLeadDays),
-    show_bs_date: row.showBsDate ? 'on' : '',
+    date_style: row.dateStyle,
     indian_grouping: row.indianGrouping ? 'on' : '',
   };
 }
@@ -79,7 +105,7 @@ function parse(values: FormValues): { patch: SettingsPatch | null; form: FormSta
     defaultVatBps: f.percentBps('default_vat_percent', 'VAT rate'),
     defaultDueDays: f.int('default_due_days', 'Due in (days)', { min: 0, max: 365 }),
     defaultLeadDays: f.int('default_lead_days', 'Recurring lead time', { min: 0, max: 90, required: true }) ?? 15,
-    showBsDate: f.bool('show_bs_date'),
+    dateStyle: f.oneOf('date_style', 'Dates', DATE_STYLES),
     indianGrouping: f.bool('indian_grouping'),
   };
   return { patch: f.ok ? patch : null, form: { values, errors: f.errors } };
@@ -91,8 +117,52 @@ interface PageProps {
   counters: { fy: string; nextSeq: number }[];
   currentFy: string;
   counterForm?: FormState;
-  logoError?: string;
+  imageError?: { name: ImageName; message: string };
   notice?: string;
+}
+
+function ImageUpload(p: { name: ImageName; stored: boolean; version: string; error?: PageProps['imageError'] }) {
+  const { title, noun, hint } = IMAGES[p.name];
+  const error = p.error?.name === p.name ? p.error.message : undefined;
+  return (
+    <section class="image-upload" id={p.name}>
+      <h3>{title}</h3>
+      {p.stored ? (
+        <img src={`/settings/${p.name}?v=${encodeURIComponent(p.version)}`} alt={`Current ${noun}`} class="logo-preview" />
+      ) : (
+        <p>Not set.</p>
+      )}
+      <form method="post" action={`/settings/${p.name}`} enctype="multipart/form-data">
+        <label>
+          <small>{hint}</small>
+          <input
+            type="file"
+            name="image"
+            accept="image/png,image/jpeg"
+            required
+            aria-label={`${title} file`}
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={error ? `${p.name}-error` : undefined}
+          />
+          {error && (
+            <small id={`${p.name}-error`} class="field-error">
+              {error}
+            </small>
+          )}
+        </label>
+        <button type="submit" class="secondary">
+          Upload {noun}
+        </button>
+      </form>
+      {p.stored && (
+        <form method="post" action={`/settings/${p.name}/delete`}>
+          <button type="submit" class="link-button">
+            Remove
+          </button>
+        </form>
+      )}
+    </section>
+  );
 }
 
 function SettingsPage(p: PageProps) {
@@ -152,7 +222,16 @@ function SettingsPage(p: PageProps) {
           </div>
           <TextArea form={form} name="default_note" label="Proforma note" required rows={2} />
           <Checkbox form={form} name="indian_grouping" label="Indian digit grouping (1,25,000.00)" />
-          <Checkbox form={form} name="show_bs_date" label="Show the BS date next to the invoice date" />
+          <Select
+            form={form}
+            name="date_style"
+            label="Dates on proformas"
+            options={[
+              ['ad', 'AD (October 14, 2025)'],
+              ['bs', 'BS (Ashwin 28, 2082)'],
+              ['both', 'AD with BS (October 14, 2025 (2082-06-28 BS))'],
+            ]}
+          />
         </article>
         <article>
           <h2>Email</h2>
@@ -190,30 +269,14 @@ function SettingsPage(p: PageProps) {
         <button type="submit">Save settings</button>
       </form>
 
-      <article id="logo">
-        <h2>Logo</h2>
-        {p.row.logoKey ? <img src="/settings/logo" alt="Current logo" class="logo-preview" /> : <p>No logo uploaded yet.</p>}
-        <form method="post" action="/settings/logo" enctype="multipart/form-data">
-          <label>
-            PNG or JPEG, at most 1 MB (square, at least 400 px)
-            <input
-              type="file"
-              name="logo"
-              accept="image/png,image/jpeg"
-              required
-              aria-invalid={p.logoError ? 'true' : undefined}
-              aria-describedby={p.logoError ? 'logo-error' : undefined}
-            />
-            {p.logoError && (
-              <small id="logo-error" class="field-error">
-                {p.logoError}
-              </small>
-            )}
-          </label>
-          <button type="submit" class="secondary">
-            Upload logo
-          </button>
-        </form>
+      <article id="images">
+        <h2>Images on the proforma</h2>
+        <p>PNG or JPEG, at most 1 MB each.</p>
+        <div class="image-grid">
+          {(Object.keys(IMAGES) as ImageName[]).map((name) => (
+            <ImageUpload name={name} stored={!!p.row[IMAGES[name].column]} version={p.row.updatedAt} error={p.imageError} />
+          ))}
+        </div>
       </article>
 
       <article id="counters">
@@ -256,7 +319,7 @@ function SettingsPage(p: PageProps) {
   );
 }
 
-const NOTICES: Record<string, string> = { saved: 'Settings saved.', logo: 'Logo updated.', counter: 'Numbering updated.' };
+const NOTICES: Record<string, string> = { saved: 'Settings saved.', image: 'Image updated.', counter: 'Numbering updated.' };
 
 async function page(c: Context<AppEnv>, extra: Partial<PageProps>, status: ContentfulStatusCode = 200) {
   const deps = c.get('deps');
@@ -307,32 +370,58 @@ export const settingsRoutes = new Hono<AppEnv>()
     ]);
     return c.redirect('/settings?done=counter#counters', 303);
   })
-  .post('/settings/logo', async (c) => {
+  .post('/settings/:image', async (c) => {
+    const name = c.req.param('image');
+    if (!isImage(name)) return c.notFound();
     const deps = c.get('deps');
     const user = c.get('user');
-    const file = (await c.req.parseBody())['logo'];
-    if (!(file instanceof File)) return page(c, { logoError: 'Choose a PNG or JPEG image.' }, 422);
-    if (file.size > MAX_LOGO_BYTES) return page(c, { logoError: 'The logo must be at most 1 MB.' }, 422);
+    const { column, noun } = IMAGES[name];
+    const fail = (message: string) => page(c, { imageError: { name, message } }, 422);
+    const file = Object.values(await c.req.parseBody()).find((v) => v instanceof File);
+    if (!(file instanceof File)) return fail('Choose a PNG or JPEG image.');
+    if (file.size > MAX_IMAGE_BYTES) return fail(`The ${noun} must be at most 1 MB.`);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const kind = imageKind(bytes);
-    if (!kind) return page(c, { logoError: 'Upload a PNG or JPEG image.' }, 422);
+    if (!kind) return fail('Upload a PNG or JPEG image.');
     const row = await loadSettings(deps);
-    const key = `settings/logo.${kind.ext}`;
+    const key = `settings/${name}.${kind.ext}`;
     await deps.files.put(key, bytes, { contentType: kind.type });
-    if (row.logoKey && row.logoKey !== key) await deps.files.delete(row.logoKey);
+    const old = row[column];
+    if (old && old !== key) await deps.files.delete(old);
     await deps.db.batch([
       deps.db
         .update(settings)
-        .set({ logoKey: key, updatedBy: user.email, updatedAt: deps.clock.now().toISOString() })
+        .set({ [column]: key, updatedBy: user.email, updatedAt: deps.clock.now().toISOString() })
         .where(eq(settings.id, 1)),
-      auditEntry(deps, user.email, 'settings', '1', 'logo', { key, bytes: bytes.length }),
+      auditEntry(deps, user.email, 'settings', '1', `upload_${name}`, { key, bytes: bytes.length }),
     ]);
-    return c.redirect('/settings?done=logo#logo', 303);
+    return c.redirect(`/settings?done=image#${name}`, 303);
   })
-  .get('/settings/logo', async (c) => {
+  .post('/settings/:image/delete', async (c) => {
+    const name = c.req.param('image');
+    if (!isImage(name)) return c.notFound();
     const deps = c.get('deps');
-    const row = await loadSettings(deps);
-    const file = row.logoKey ? await deps.files.get(row.logoKey) : null;
+    const user = c.get('user');
+    const { column } = IMAGES[name];
+    const old = (await loadSettings(deps))[column];
+    if (old) {
+      await deps.db.batch([
+        deps.db
+          .update(settings)
+          .set({ [column]: null, updatedBy: user.email, updatedAt: deps.clock.now().toISOString() })
+          .where(eq(settings.id, 1)),
+        auditEntry(deps, user.email, 'settings', '1', `remove_${name}`, { key: old }),
+      ]);
+      await deps.files.delete(old);
+    }
+    return c.redirect(`/settings?done=image#${name}`, 303);
+  })
+  .get('/settings/:image', async (c) => {
+    const name = c.req.param('image');
+    if (!isImage(name)) return c.notFound();
+    const deps = c.get('deps');
+    const key = (await loadSettings(deps))[IMAGES[name].column];
+    const file = key ? await deps.files.get(key) : null;
     if (!file) return c.notFound();
     return c.body(file.body, 200, { 'content-type': file.contentType, 'cache-control': 'private, max-age=300' });
   });

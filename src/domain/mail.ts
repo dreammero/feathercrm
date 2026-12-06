@@ -1,5 +1,6 @@
 // Emailing a proforma: the Settings templates with their placeholders, the default recipient, plain text → HTML.
-import { formatDateLong } from './format.ts';
+import type { DateStyle } from '../db/schema.ts';
+import { formatDate } from './format.ts';
 import { formatPaisa } from './money.ts';
 
 export const MAIL_PLACEHOLDERS = ['client_name', 'number', 'total', 'due_date', 'company_name'] as const;
@@ -12,13 +13,13 @@ export function mailVars(p: {
   dueDate: string | null;
   companyName: string;
   indianGrouping: boolean;
-  showBsDate: boolean;
+  dateStyle: DateStyle;
 }): MailVars {
   return {
     client_name: p.clientName,
     number: p.number,
     total: formatPaisa(p.totalPaisa, p.indianGrouping),
-    due_date: p.dueDate ? formatDateLong(p.dueDate, p.showBsDate) : '',
+    due_date: p.dueDate ? formatDate(p.dueDate, p.dateStyle) : '',
     company_name: p.companyName,
   };
 }

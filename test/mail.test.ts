@@ -12,7 +12,7 @@ const VARS = mailVars({
   dueDate: '2025-10-29',
   companyName: 'Dream Mero Pvt. Ltd.',
   indianGrouping: true,
-  showBsDate: false,
+  dateStyle: 'ad',
 });
 
 describe('email templates', () => {
@@ -53,7 +53,7 @@ function rawVars() {
     dueDate: '2025-10-29' as string | null,
     companyName: 'Dream Mero Pvt. Ltd.',
     indianGrouping: true,
-    showBsDate: false,
+    dateStyle: 'ad' as const,
   };
 }
 

@@ -26,7 +26,7 @@ Every document is a **PROFORMA INVOICE** and carries the proforma note. The word
 - **Immutability**: an issued invoice and its items are frozen by SQLite triggers (`drizzle/0001_triggers.sql`) as well as in code. A new `invoices` column must be added to either the frozen list or the mutable list in the trigger migration; the column-classification test fails otherwise.
 - **Atomic writes** (issue/numbering, cron draft creation) use `deps.db.batch([...])`: one transaction on D1 and on libSQL. D1 rejects `BEGIN`/`COMMIT`; put the `auditEntry(...)` in the same batch as the change.
 - **Migrations**: schema changes go in `src/db/schema.ts`, then `pnpm db:generate`. Triggers live in custom migrations (`drizzle-kit generate --custom`) with uppercase `BEGIN … END` (lowercase breaks on remote D1). Apply with `wrangler d1 migrations apply`.
-- Object keys: `projects/{projectId}/{ulid}-{filename}`, `invoices/{FY}/{number}.pdf`, `settings/logo.{png|jpg}`. Garage ignores `If-None-Match`, so write-once objects are guarded by a database claim first (PLAN.md §9), never by the storage alone.
+- Object keys: `projects/{projectId}/{ulid}-{filename}`, `invoices/{FY}/{number}.pdf`, `settings/{logo|signature|stamp|payment-qr}.{png|jpg}`. Garage ignores `If-None-Match`, so write-once objects are guarded by a database claim first (PLAN.md §9), never by the storage alone.
 - Local storage: `docker compose -f docker-compose.dev.yml up -d` starts Garage with the dev keys from `.dev.vars.example`; `pnpm s3:smoke` checks any S3 endpoint with the app's adapter.
 
 ## Commands

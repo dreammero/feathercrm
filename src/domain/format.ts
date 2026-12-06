@@ -1,6 +1,7 @@
 // Dates as printed on the proforma: "October 14, 2025", periods "(From Sep 21, 2025 - Sep 20, 2026)".
 // Month names are spelled here (not Intl) so the server, the browser and the tests print the same text.
-import { formatBs } from './fy.ts';
+import type { DateStyle } from '../db/schema.ts';
+import { adToBs, formatBs } from './fy.ts';
 
 const MONTHS = [
   'January',
@@ -17,6 +18,21 @@ const MONTHS = [
   'December',
 ];
 
+const BS_MONTHS = [
+  'Baishakh',
+  'Jestha',
+  'Asar',
+  'Shrawan',
+  'Bhadra',
+  'Ashwin',
+  'Kartik',
+  'Mangsir',
+  'Poush',
+  'Magh',
+  'Falgun',
+  'Chaitra',
+];
+
 function parts(iso: string) {
   const [y, m, d] = iso.split('-').map(Number);
   return { y: y ?? 0, month: MONTHS[(m ?? 1) - 1] ?? '', d: d ?? 0 };
@@ -28,14 +44,31 @@ export function formatDateLong(iso: string, withBs = false): string {
   return withBs ? `${ad} (${formatBs(iso)})` : ad;
 }
 
+/** "Ashwin 28, 2082" */
+export function formatBsLong(iso: string): string {
+  const { year, month, day } = adToBs(iso);
+  return `${BS_MONTHS[month - 1] ?? ''} ${day}, ${year}`;
+}
+
+/** A proforma date in the style chosen in Settings. */
+export function formatDate(iso: string, style: DateStyle): string {
+  if (style === 'bs') return formatBsLong(iso);
+  return formatDateLong(iso, style === 'both');
+}
+
+/** "2082-06-28" in BS style, "Sep 21, 2025" otherwise. */
+const formatPeriodDate = (iso: string, style: DateStyle) =>
+  style === 'bs' ? formatBs(iso).replace(/ BS$/, '') : formatDateShort(iso);
+
 export function formatDateShort(iso: string): string {
   const { y, month, d } = parts(iso);
   return `${month.slice(0, 3)} ${d}, ${y}`;
 }
 
-/** Italic line under an item's description: service period and reference, either optional. */
-export function periodText(from: string | null, to: string | null, reference: string | null): string {
-  const period = from ? `(From ${formatDateShort(from)}${to ? ` - ${formatDateShort(to)}` : ''})` : '';
+/** Line under an item's description: service period and reference, either optional. */
+export function periodText(from: string | null, to: string | null, reference: string | null, style: DateStyle = 'ad'): string {
+  const until = style === 'bs' ? ' to ' : ' - ';
+  const period = from ? `(From ${formatPeriodDate(from, style)}${to ? `${until}${formatPeriodDate(to, style)}` : ''})` : '';
   return [period, reference ?? ''].filter(Boolean).join(' - ');
 }
 

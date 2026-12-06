@@ -36,7 +36,14 @@ export async function documentFor(deps: AppDeps, inv: InvoiceWithNames): Promise
   }
   const items = (await itemsOf(deps.db, inv.id)).map(toDocumentItem);
   const doc = buildDocument({ invoice: inv, items, seller, client, today: todayNpt(deps.clock.now()) });
-  return settings.logoKey ? { ...doc, logoUrl: '/settings/logo' } : doc;
+  const url = (key: string | null, name: string) => (key ? `/settings/${name}` : undefined);
+  return {
+    ...doc,
+    logoUrl: url(settings.logoKey, 'logo'),
+    signatureUrl: url(settings.signatureKey, 'signature'),
+    stampUrl: url(settings.stampKey, 'stamp'),
+    paymentQrUrl: url(settings.paymentQrKey, 'payment-qr'),
+  };
 }
 
 const pdfKey = (inv: InvoiceWithNames) => `invoices/${inv.fy}/${(inv.number ?? inv.id).replaceAll('/', '_')}.pdf`;

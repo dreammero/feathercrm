@@ -17,6 +17,9 @@ export const DEFAULT_EMAIL_BODY =
   'This is a proforma invoice only. Tax invoice will be provided later once the transaction is successful.\n\n' +
   'Regards,\n{company_name}';
 
+export const DATE_STYLES = ['ad', 'bs', 'both'] as const;
+export type DateStyle = (typeof DATE_STYLES)[number];
+
 export const settings = sqliteTable(
   'settings',
   {
@@ -29,6 +32,10 @@ export const settings = sqliteTable(
     phone: text('phone'),
     website: text('website'),
     logoKey: text('logo_key'),
+    /** Printed next to "Authorized By:" and in the bank box (PNG or JPEG in object storage). */
+    signatureKey: text('signature_key'),
+    stampKey: text('stamp_key'),
+    paymentQrKey: text('payment_qr_key'),
     brandColor: text('brand_color').notNull().default('#B57EDC'),
     bankName: text('bank_name').notNull().default(''),
     bankBranch: text('bank_branch').notNull().default(''),
@@ -45,7 +52,8 @@ export const settings = sqliteTable(
     defaultVatBps: integer('default_vat_bps').notNull().default(1300),
     defaultDueDays: integer('default_due_days'),
     defaultLeadDays: integer('default_lead_days').notNull().default(15),
-    showBsDate: bool('show_bs_date').notNull().default(false),
+    /** How proforma dates print: AD, BS, or AD with BS in brackets. */
+    dateStyle: text('date_style', { enum: DATE_STYLES }).notNull().default('ad'),
     indianGrouping: bool('indian_grouping').notNull().default(true),
     updatedBy: text('updated_by'),
     ...timestamps,

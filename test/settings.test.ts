@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { hotelNiwasDraft } from './fixtures.ts';
 import { testApp, USER } from './helpers.ts';
 
 const valid = {
@@ -11,6 +12,7 @@ const valid = {
   phone: '',
   website: 'https://merodream.com',
   brand_color: '#B57EDC',
+  date_style: 'bs',
   bank_name: 'NABIL Bank Ltd',
   bank_branch: 'SABHAGRIHA POKHARA',
   bank_account_holder: 'DREAM MERO PVT LTD',
@@ -47,7 +49,7 @@ describe('settings page', () => {
     expect(row).toMatchObject({
       pan_vat: '601234567',
       default_vat_bps: 1300,
-      show_bs_date: 0,
+      date_style: 'bs',
       indian_grouping: 1,
       updated_by: USER,
     });
@@ -112,6 +114,37 @@ describe('logo', () => {
     const res = await request('/settings/logo');
     expect(res.headers.get('content-type')).toBe('image/png');
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
+  });
+
+  it('stores a signature, stamp and payment QR for the proforma, and removes them', async () => {
+    const t = testApp();
+    const { request, post } = t;
+    for (const image of ['signature', 'stamp', 'payment-qr']) {
+      const form = new FormData();
+      form.set('image', new File([PNG], `${image}.png`, { type: 'image/png' }));
+      expect((await request(`/settings/${image}`, { method: 'POST', body: form })).status).toBe(303);
+      expect(new Uint8Array(await (await request(`/settings/${image}`)).arrayBuffer())).toEqual(PNG);
+    }
+    const row = await settingsRow();
+    expect(row).toMatchObject({
+      signature_key: 'settings/signature.png',
+      stamp_key: 'settings/stamp.png',
+      payment_qr_key: 'settings/payment-qr.png',
+    });
+    const html = await (await request('/settings')).text();
+    for (const label of ['Signature', 'Stamp', 'Payment QR']) expect(html).toContain(label);
+    const { id } = await hotelNiwasDraft(t);
+    const doc = (await (await request(`/invoices/${id}/document.json`)).json()) as Record<string, unknown>;
+    expect(doc).toMatchObject({
+      signatureUrl: '/settings/signature',
+      stampUrl: '/settings/stamp',
+      paymentQrUrl: '/settings/payment-qr',
+    });
+
+    expect((await post('/settings/stamp/delete', {})).status).toBe(303);
+    expect((await request('/settings/stamp')).status).toBe(404);
+    expect(await settingsRow()).toMatchObject({ stamp_key: null, signature_key: 'settings/signature.png' });
+    expect((await request('/settings/nonsense')).status).toBe(404);
   });
 
   it('rejects files that are not PNG or JPEG', async () => {

@@ -100,7 +100,7 @@ async function defaults(c: Ctx, inv: InvoiceWithNames, s: Settings): Promise<For
     dueDate: inv.dueDate,
     companyName: s.companyName,
     indianGrouping: s.indianGrouping,
-    showBsDate: s.showBsDate,
+    dateStyle: s.dateStyle,
   });
   return {
     to: defaultRecipient(contacts, client?.billingEmail ?? null),

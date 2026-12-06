@@ -998,3 +998,47 @@ code.details {
 .lifecycle form button {
   width: auto;
 }
+
+/* ---------- proforma images (Settings) ---------- */
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1.5rem;
+}
+.image-upload h3 {
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+.image-upload form {
+  margin-bottom: 0.5rem;
+}
+
+/* ---------- PDF preview tab, while the PDF is prepared ---------- */
+
+.pdf-loading {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  color: var(--muted);
+}
+.pdf-loading .spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--line);
+  border-top-color: var(--action);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdf-loading .spinner {
+    animation-duration: 2.4s;
+  }
+}
