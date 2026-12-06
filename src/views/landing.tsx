@@ -176,10 +176,10 @@ function FooterLinks(p: { home: boolean }) {
   return (
     <div class="closing__links">
       <div class="grid">
-        <div class="span-4 stack-4">
+        <div class="span-4 footer__brand">
           <Logo lazy />
           <p class="footer__lede footer__maker">
-            <span>Made beautifully by</span>
+            <span>A product of</span>
             <a href={MAKER.href}>{MAKER.name}</a>
           </p>
         </div>

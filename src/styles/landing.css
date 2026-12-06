@@ -972,10 +972,18 @@ footer .nav__logo {
 }
 
 /* ---------- the maker, credited in the footer ---------- */
+/* The logo at the top of the column, the maker at its foot, level with the last link of the lists beside it. */
+.footer__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
 .footer__maker {
   display: grid;
   justify-items: start;
   gap: var(--s-1);
+  margin-top: auto;
 }
 .footer__maker > span {
   color: var(--muted);

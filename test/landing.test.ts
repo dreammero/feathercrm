@@ -22,7 +22,7 @@ describe('public site', () => {
       expect(html).toContain('Mero Dream');
       expect(html).not.toContain('Dream Mero');
     }
-    expect(await page('/')).toContain('Made beautifully by');
+    expect(await page('/')).toContain('A product of');
     expect(await page('/terms')).toContain('NRs. 500 per month');
   });
 });

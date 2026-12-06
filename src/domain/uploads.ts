@@ -1,13 +1,23 @@
-// Upload rules for project files (PLAN.md §12): 25 MB limit, extension allow-list, contents must match the extension.
+// Upload rules (PLAN.md §12): a size limit, an extension allow-list, contents that match the extension.
+// Project files allow 25 MB of documents and images; client logos 1 MB of PNG or JPEG.
 // The body is checked as a stream: only the first bytes are inspected, the rest passes through uncopied.
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_LOGO_BYTES = 1024 * 1024;
+
+export const STORAGE_DOWN = 'File storage is unreachable right now, so nothing was changed. Please try again in a few minutes.';
 const MAX_NAME = 120;
 const HEAD_BYTES = 16;
 
 type Signature = 'pdf' | 'png' | 'jpeg' | 'webp' | 'gif' | 'zip' | 'text';
 
-const TYPES: Record<string, { contentType: string; signature: Signature; label: string }> = {
+interface FileType {
+  contentType: string;
+  signature: Signature;
+  label: string;
+}
+
+const TYPES: Record<string, FileType> = {
   pdf: { contentType: 'application/pdf', signature: 'pdf', label: 'a PDF' },
   png: { contentType: 'image/png', signature: 'png', label: 'a PNG image' },
   jpg: { contentType: 'image/jpeg', signature: 'jpeg', label: 'a JPEG image' },
@@ -36,9 +46,29 @@ const TYPES: Record<string, { contentType: string; signature: Signature; label: 
   zip: { contentType: 'application/zip', signature: 'zip', label: 'a ZIP archive' },
 };
 
-export const ALLOWED_EXTENSIONS = Object.keys(TYPES);
+export interface UploadRules {
+  types: Record<string, FileType>;
+  maxBytes: number;
+  /** What the upload is called in messages: "The file is larger than 25 MB." */
+  noun: string;
+}
+
+function rules(extensions: string[], maxBytes: number, noun: string): UploadRules {
+  return { types: Object.fromEntries(extensions.map((e) => [e, TYPES[e] as FileType])), maxBytes, noun };
+}
+
+export const PROJECT_FILES = rules(Object.keys(TYPES), MAX_UPLOAD_BYTES, 'file');
+export const CLIENT_LOGOS = rules(['png', 'jpg', 'jpeg'], MAX_LOGO_BYTES, 'logo');
+
+export const ALLOWED_EXTENSIONS = Object.keys(PROJECT_FILES.types);
+
 /** For the file input's `accept` attribute. */
-export const ACCEPT = ALLOWED_EXTENSIONS.map((e) => `.${e}`).join(',');
+export function acceptOf(r: UploadRules): string {
+  return Object.keys(r.types)
+    .map((e) => `.${e}`)
+    .join(',');
+}
+export const ACCEPT = acceptOf(PROJECT_FILES);
 
 export class UploadError extends Error {
   constructor(
@@ -125,15 +155,14 @@ export interface CheckedUpload {
  * Validates an upload before anything is stored: name and declared length first (nothing read),
  * then the first bytes against the extension's signature.
  */
-export async function checkUpload(input: {
-  filename: string;
-  length: number;
-  body: ReadableStream<Uint8Array>;
-}): Promise<CheckedUpload> {
-  const type = TYPES[extensionOf(input.filename)];
-  if (!type) throw new UploadError(415, `This file type is not allowed. Allowed: ${ALLOWED_EXTENSIONS.join(', ')}.`);
-  if (input.length > MAX_UPLOAD_BYTES) throw new UploadError(413, 'The file is larger than 25 MB.');
-  if (input.length <= 0) throw new UploadError(400, 'The file is empty.');
+export async function checkUpload(
+  input: { filename: string; length: number; body: ReadableStream<Uint8Array> },
+  r: UploadRules = PROJECT_FILES,
+): Promise<CheckedUpload> {
+  const type = r.types[extensionOf(input.filename)];
+  if (!type) throw new UploadError(415, `This file type is not allowed. Allowed: ${Object.keys(r.types).join(', ')}.`);
+  if (input.length > r.maxBytes) throw new UploadError(413, `The ${r.noun} is larger than ${r.maxBytes / (1024 * 1024)} MB.`);
+  if (input.length <= 0) throw new UploadError(400, `The ${r.noun} is empty.`);
 
   const reader = input.body.getReader();
   const pending: Uint8Array[] = [];

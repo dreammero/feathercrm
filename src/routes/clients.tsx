@@ -5,7 +5,7 @@ import { contactsOf, getClient, getContact, listClients, type Client, type Conta
 import { listProjects, type ProjectWithClient } from '../db/repo/projects.ts';
 import { clients, contacts } from '../db/schema.ts';
 import { ulid } from '../domain/ids.ts';
-import { imageKind, MAX_IMAGE_BYTES } from '../domain/images.ts';
+import { acceptOf, checkUpload, CLIENT_LOGOS, STORAGE_DOWN, UploadError } from '../domain/uploads.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { Checkbox, emptyForm, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
 import { Icon } from '../views/icons.tsx';
@@ -377,48 +377,57 @@ function clearOtherBilling(c: Ctx, clientId: string, contactId: string, becomesB
     );
 }
 
-function LogoUpload(p: { client: Client; error?: string }) {
+/** The logo box on the edit page. The file streams up as a raw PUT (src/client/upload.ts), then this box is refreshed. */
+export function LogoUpload(p: { client: Client }) {
   const c = p.client;
+  const removeForm = `logo-remove-${c.id}`;
   return (
     <section class="image-upload logo-upload" id="logo" aria-labelledby="logo-h">
       <h2 id="logo-h">Logo</h2>
       <div class="logo-upload__row">
         <Avatar name={c.name} logo={clientLogoSrc(c.id, c.logoKey)} size="lg" />
-        <form method="post" action={`/clients/${c.id}/logo`} enctype="multipart/form-data">
+        <form
+          class="upload"
+          data-upload={`/clients/${c.id}/logo`}
+          data-refresh={`/clients/${c.id}/edit/logo`}
+          data-target="#logo"
+          data-max-bytes={String(CLIENT_LOGOS.maxBytes)}
+          data-uploaded="Uploaded the logo."
+        >
           <label>
-            <small>PNG or JPEG, at most 1 MB. A square logo fits best. Without one, the initials show.</small>
+            <small id="logo-hint">PNG or JPEG, at most 1 MB. A square logo fits best. Without one, the initials show.</small>
             <input
               type="file"
               name="logo"
-              accept="image/png,image/jpeg"
+              accept={acceptOf(CLIENT_LOGOS)}
               required
               aria-label="Logo file"
-              aria-invalid={p.error ? 'true' : undefined}
-              aria-describedby={p.error ? 'logo-error' : undefined}
+              aria-describedby="logo-hint"
             />
-            {p.error && (
-              <small id="logo-error" class="field-error">
-                {p.error}
-              </small>
-            )}
           </label>
+          <progress value="0" max="100" hidden />
+          <p class="upload-status" role="status" aria-live="polite"></p>
           <div class="logo-upload__actions">
             <button type="submit" class="secondary">
               {c.logoKey ? 'Replace logo' : 'Upload logo'}
             </button>
             {c.logoKey && (
-              <button type="submit" class="link-button" formaction={`/clients/${c.id}/logo/delete`} formnovalidate>
+              <button type="submit" class="link-button" form={removeForm}>
                 Remove
               </button>
             )}
           </div>
+          <noscript>
+            <p>Uploading needs JavaScript.</p>
+          </noscript>
         </form>
+        {c.logoKey && <form id={removeForm} method="post" action={`/clients/${c.id}/logo/delete`} hidden></form>}
       </div>
     </section>
   );
 }
 
-function editPage(c: Ctx, client: Client, form: FormState, opts: { logoError?: string } = {}, status: 200 | 422 = 200) {
+function editPage(c: Ctx, client: Client, form: FormState, status: 200 | 422 = 200) {
   return render(
     c,
     `Edit ${client.name}`,
@@ -430,7 +439,7 @@ function editPage(c: Ctx, client: Client, form: FormState, opts: { logoError?: s
           [client.name, `/clients/${client.id}`],
         ]}
       />
-      <LogoUpload client={client} error={opts.logoError} />
+      <LogoUpload client={client} />
       <ClientForm form={form} action={`/clients/${client.id}`} submit="Save client" cancel={`/clients/${client.id}`} />
     </>,
     status,
@@ -491,7 +500,7 @@ export const clientRoutes = new Hono<AppEnv>()
     const client = await getClient(deps.db, c.req.param('id'));
     if (!client) return c.notFound();
     const { data, form } = parseClient(formValues(await c.req.parseBody()));
-    if (!data) return editPage(c, client, form, {}, 422);
+    if (!data) return editPage(c, client, form, 422);
     const changes = changedFields(clientToForm(client), clientToForm({ ...client, ...data }));
     if (Object.keys(changes).length) {
       await deps.db.batch([
@@ -521,26 +530,46 @@ export const clientRoutes = new Hono<AppEnv>()
     }
     return c.redirect(`/clients/${client.id}`, 303);
   })
-  .post('/clients/:id/logo', async (c) => {
+  .put('/clients/:id/logo', async (c) => {
     const deps = c.get('deps');
     const client = await getClient(deps.db, c.req.param('id'));
-    if (!client) return c.notFound();
-    const fail = (logoError: string) => editPage(c, client, emptyForm(clientToForm(client)), { logoError }, 422);
-    const file = Object.values(await c.req.parseBody()).find((v) => v instanceof File);
-    if (!(file instanceof File)) return fail('Choose a PNG or JPEG image.');
-    if (file.size > MAX_IMAGE_BYTES) return fail('The logo must be at most 1 MB.');
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const kind = imageKind(bytes);
-    if (!kind) return fail('Upload a PNG or JPEG image.');
+    if (!client) return c.text('Client not found.', 404);
+    const length = c.req.header('content-length') ?? '';
+    if (!/^\d+$/.test(length)) return c.text('The upload needs a Content-Length header.', 411);
+    const body = c.req.raw.body;
+    if (!body) return c.text('The logo is empty.', 400);
+    const filename = c.req.query('name') ?? '';
     // A new key per upload, so a browser holding the old logo never shows it for the new one.
-    const key = `clients/${client.id}/logo-${ulid()}.${kind.ext}`;
-    await deps.files.put(key, bytes, { contentType: kind.type });
-    await deps.db.batch([
-      deps.db.update(clients).set({ logoKey: key, updatedAt: deps.clock.now().toISOString() }).where(eq(clients.id, client.id)),
-      auditEntry(deps, c.get('user').email, 'client', client.id, 'upload_logo', { key, bytes: bytes.length }),
-    ]);
-    if (client.logoKey) await deps.files.delete(client.logoKey);
-    return c.redirect(`/clients/${client.id}/edit#logo`, 303);
+    const key = (contentType: string) => `clients/${client.id}/logo-${ulid()}.${contentType === 'image/png' ? 'png' : 'jpg'}`;
+    let stored: string;
+    try {
+      const checked = await checkUpload({ filename, length: Number(length), body }, CLIENT_LOGOS);
+      stored = key(checked.contentType);
+      await deps.files.put(stored, checked.stream, { contentType: checked.contentType, length: Number(length) });
+    } catch (e) {
+      if (e instanceof UploadError) return c.text(e.message, e.status);
+      console.error('logo upload failed', client.id, e);
+      return c.text(STORAGE_DOWN, 502);
+    }
+    try {
+      await deps.db.batch([
+        deps.db
+          .update(clients)
+          .set({ logoKey: stored, updatedAt: deps.clock.now().toISOString() })
+          .where(eq(clients.id, client.id)),
+        auditEntry(deps, c.get('user').email, 'client', client.id, 'upload_logo', { key: stored, bytes: Number(length) }),
+      ]);
+    } catch (e) {
+      await deps.files.delete(stored).catch(() => undefined); // no row points at it: remove the orphan
+      throw e;
+    }
+    if (client.logoKey) await deps.files.delete(client.logoKey).catch(() => undefined);
+    return c.text('Uploaded the logo.', 201);
+  })
+  .get('/clients/:id/edit/logo', async (c) => {
+    const client = await getClient(c.get('deps').db, c.req.param('id'));
+    if (!client) return c.notFound();
+    return fragment(c, <LogoUpload client={client} />);
   })
   .post('/clients/:id/logo/delete', async (c) => {
     const deps = c.get('deps');
