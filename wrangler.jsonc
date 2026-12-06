@@ -23,8 +23,8 @@
   "triggers": { "crons": ["15 0 * * *"] },
   "vars": {
     "APP_URL": "https://crm.merodream.com",
-    // Sender of sign-in emails (any address of the Brevo-authenticated domain). Proformas use the sender in Settings.
-    "MAIL_FROM": "no-reply@crm.merodream.com",
+    // Sender of sign-in emails: must be a verified sender in Brevo. Proformas use the sender in Settings.
+    "MAIL_FROM": "billing@crm.merodream.com",
     "MAIL_FROM_NAME": "Feather CRM",
     // Self-hosted Garage (S3 API). Keys are secrets: wrangler secret put S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY
     "S3_ENDPOINT": "https://s3.merodream.com",
