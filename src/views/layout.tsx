@@ -1,9 +1,11 @@
 import type { Context } from 'hono';
+import { getCookie } from 'hono/cookie';
 import { html } from 'hono/html';
 import type { Child } from 'hono/jsx';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { User } from '../ports/index.ts';
 import type { AppEnv } from '../routes/env.ts';
+import { Icon, type IconName } from './icons.tsx';
 
 // Swap 422 (form re-rendered with validation messages) and 502 (section with a storage-outage notice).
 const HTMX_CONFIG = JSON.stringify({
@@ -17,75 +19,153 @@ const HTMX_CONFIG = JSON.stringify({
   ],
 });
 
-const NAV = [
-  ['/', 'Dashboard'],
-  ['/clients', 'Clients'],
-  ['/projects', 'Projects'],
-  ['/invoices', 'Proformas'],
-  ['/schedules', 'Recurring'],
-  ['/settings', 'Settings'],
-  ['/audit', 'Audit log'],
-] as const;
+type NavItem = readonly [href: string, label: string, icon: IconName];
+
+const WORKSPACE: readonly NavItem[] = [
+  ['/', 'Dashboard', 'dashboard'],
+  ['/clients', 'Clients', 'clients'],
+  ['/projects', 'Projects', 'projects'],
+  ['/invoices', 'Proformas', 'proformas'],
+  ['/schedules', 'Recurring', 'recurring'],
+];
+const ADMIN: readonly NavItem[] = [
+  ['/settings', 'Settings', 'settings'],
+  ['/audit', 'Audit log', 'audit'],
+];
+const USERS: NavItem = ['/users', 'Users', 'users'];
+
+/** The theme the user picked with the toggle (a cookie); without one the page follows the system setting. */
+export const THEME_COOKIE = 'feather_theme';
+export type Theme = 'light' | 'dark';
+const isTheme = (v: string | undefined): v is Theme => v === 'light' || v === 'dark';
 
 function isCurrent(path: string, href: string) {
   return href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
 }
 
-export function Layout(props: { title: string; path: string; user?: User; children: Child }) {
-  const nav = props.user?.role === 'admin' ? [...NAV, ['/users', 'Users'] as const] : NAV;
+function NavList(p: { items: readonly NavItem[]; path: string }) {
   return (
-    <html lang="en" data-theme="light">
+    <ul class="nav-links">
+      {p.items.map(([href, label, icon]) => (
+        <li>
+          <a href={href} aria-current={isCurrent(p.path, href) ? 'page' : undefined}>
+            <Icon name={icon} />
+            <span>{label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Brand() {
+  return (
+    <a class="brand" href="/">
+      <span class="brand-tile">
+        <img src="/images/feather-mark.png" alt="" width="28" height="28" />
+      </span>
+      <span class="brand-name">
+        Feather <span>CRM</span>
+      </span>
+    </a>
+  );
+}
+
+function ThemeToggle() {
+  return (
+    <button type="button" class="icon-button" data-theme-toggle aria-label="Dark theme" aria-pressed="false" title="Switch theme">
+      <Icon name="moon" class="when-light" />
+      <Icon name="sun" class="when-dark" />
+    </button>
+  );
+}
+
+function Sidebar(p: { path: string; user: User }) {
+  const admin = p.user.role === 'admin' ? [...ADMIN, USERS] : ADMIN;
+  const shown = p.user.name || p.user.email.split('@')[0] || p.user.email;
+  return (
+    <aside id="sidebar" class="sidebar" aria-label="Sidebar">
+      <div class="sidebar-head">
+        <Brand />
+        <a href="#content" class="icon-button sidebar-close" data-menu-close aria-label="Close menu">
+          <Icon name="close" />
+        </a>
+      </div>
+      <nav aria-label="Main">
+        <p class="nav-group">Workspace</p>
+        <NavList items={WORKSPACE} path={p.path} />
+        <p class="nav-group">Admin</p>
+        <NavList items={admin} path={p.path} />
+      </nav>
+      <div class="sidebar-foot">
+        <span class="avatar" aria-hidden="true">
+          {shown.charAt(0).toUpperCase()}
+        </span>
+        <span class="me">
+          <strong>{shown}</strong>
+          <small>{p.user.email}</small>
+        </span>
+        <ThemeToggle />
+        <form method="post" action="/sign-out">
+          <button type="submit" class="icon-button" aria-label="Sign out" title="Sign out">
+            <Icon name="logout" />
+          </button>
+        </form>
+      </div>
+    </aside>
+  );
+}
+
+export function Layout(props: { title: string; path: string; user?: User; theme?: Theme; children: Child }) {
+  return (
+    <html lang="en" data-theme={props.theme}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="htmx-config" content={HTMX_CONFIG} />
-        <meta name="theme-color" content="#f7f9f8" />
+        <meta name="color-scheme" content={props.theme ?? 'light dark'} />
+        <meta name="theme-color" content="#f4f7f6" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#0e1514" media="(prefers-color-scheme: dark)" />
         <title>{`${props.title} · Feather CRM`}</title>
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/favicon.png" type="image/png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="preload" href="/vendor/epilogue.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
         <link rel="stylesheet" href="/vendor/pico.min.css" />
         <link rel="stylesheet" href="/app.css" />
         <script src="/vendor/htmx.min.js" defer></script>
         <script src="/app.js" defer></script>
       </head>
-      <body>
-        <header class="site-header">
-          <div class="container">
-            <a class="skip-link" href="#content">
-              Skip to content
-            </a>
-            <a class="brand" href="/">
-              <span class="mark" aria-hidden="true">
-                F
-              </span>
-              Feather
-            </a>
-            {props.user && (
-              <>
-                <nav aria-label="Main">
-                  <ul class="nav-links">
-                    {nav.map(([href, label]) => (
-                      <li>
-                        <a href={href} aria-current={isCurrent(props.path, href) ? 'page' : undefined}>
-                          {label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </nav>
-                <form class="user" method="post" action="/sign-out">
-                  <span>{props.user.email}</span>
-                  <button type="submit" class="link-button neutral">
-                    Sign out
-                  </button>
-                </form>
-              </>
-            )}
+      <body class={props.user ? 'has-shell' : 'bare'}>
+        <a class="skip-link" href="#content">
+          Skip to content
+        </a>
+        {props.user ? (
+          <div class="shell">
+            <header class="topbar">
+              <a
+                href="#sidebar"
+                class="icon-button"
+                data-menu-open
+                aria-controls="sidebar"
+                aria-expanded="false"
+                aria-label="Open menu"
+              >
+                <Icon name="menu" />
+              </a>
+              <Brand />
+              <ThemeToggle />
+            </header>
+            <Sidebar path={props.path} user={props.user} />
+            <main id="content" class="content">
+              {props.children}
+            </main>
           </div>
-        </header>
-        <main id="content" class="container">
-          {props.children}
-        </main>
+        ) : (
+          <main id="content" class="bare-main">
+            <Brand />
+            {props.children}
+          </main>
+        )}
       </body>
     </html>
   );
@@ -93,11 +173,16 @@ export function Layout(props: { title: string; path: string; user?: User; childr
 
 export function render(c: Context<AppEnv>, title: string, body: Child, status: ContentfulStatusCode = 200) {
   const page = (
-    <Layout title={title} path={c.req.path} user={c.get('user')}>
+    <Layout title={title} path={c.req.path} user={c.get('user')} theme={themeOf(c)}>
       {body}
     </Layout>
   );
   return c.html(html`<!DOCTYPE html>${page}`, status);
+}
+
+function themeOf(c: Context<AppEnv>): Theme | undefined {
+  const value = getCookie(c, THEME_COOKIE);
+  return isTheme(value) ? value : undefined;
 }
 
 export function isHtmx(c: Context<AppEnv>): boolean {

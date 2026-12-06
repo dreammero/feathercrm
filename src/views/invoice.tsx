@@ -3,9 +3,11 @@ import type { InvoiceWithNames } from '../db/repo/invoices.ts';
 import type { DocumentSnapshot } from '../domain/document.ts';
 import { LINE_FIELDS, type LineValues } from '../domain/invoice-form.ts';
 import { STATUS_LABELS } from '../domain/invoice-state.ts';
-import { formatPaisa, type Totals } from '../domain/money.ts';
+import { formatDateShort } from '../domain/format.ts';
+import { formatPaisa, paisaInput, type Totals } from '../domain/money.ts';
 import { amountInWords } from '../domain/words.ts';
 import { Checkbox, ErrorSummary, Field, Select, TextArea, type FormState } from './form.tsx';
+import { EmptyRow, SelectCell, type Column } from './table.tsx';
 
 const blankLine = Object.fromEntries(LINE_FIELDS.map((f) => [f, f === 'qty' ? '1' : f === 'taxable' ? '1' : ''])) as LineValues;
 
@@ -348,28 +350,39 @@ export function DocumentView(p: { doc: DocumentSnapshot }) {
 
 // ---------- list ----------
 
-export function InvoiceRows(p: { rows: InvoiceWithNames[]; indian: boolean; id?: string }) {
+export function InvoiceRows(p: { rows: InvoiceWithNames[]; indian: boolean; id?: string; select?: boolean }) {
   return (
     <tbody id={p.id}>
       {p.rows.length ? (
         p.rows.map((r) => (
           <tr>
+            {p.select && <SelectCell label={`Select ${r.number ?? `draft for ${r.clientName}`}`} />}
             <td>
-              <a href={`/invoices/${r.id}`}>{r.number ?? 'Draft'}</a>
+              <a href={`/invoices/${r.id}`} class="row-link">
+                {r.number ?? 'Draft'}
+              </a>
             </td>
             <td>{r.clientName}</td>
-            <td>{r.invoiceDate ?? ''}</td>
-            <td class="num">{formatPaisa(r.totalPaisa, p.indian)}</td>
+            <td data-value={r.invoiceDate ?? ''}>{r.invoiceDate ? formatDateShort(r.invoiceDate) : ''}</td>
+            <td class="num" data-value={String(r.totalPaisa)} data-export={paisaInput(r.totalPaisa)}>
+              {formatPaisa(r.totalPaisa, p.indian)}
+            </td>
             <td>
               <span class={`status status-${r.status}`}>{STATUS_LABELS[r.status]}</span>
             </td>
           </tr>
         ))
       ) : (
-        <tr>
-          <td colspan={5}>No proformas found.</td>
-        </tr>
+        <EmptyRow colspan={p.select ? 6 : 5}>No proformas found.</EmptyRow>
       )}
     </tbody>
   );
 }
+
+export const INVOICE_COLUMNS: Column[] = [
+  { label: 'Number', optional: false },
+  { label: 'Client' },
+  { label: 'Date', sort: 'date' },
+  { label: 'Total (NPR)', num: true, sort: 'num' },
+  { label: 'Status' },
+];

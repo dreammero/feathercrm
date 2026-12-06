@@ -10,6 +10,7 @@ import { ulid } from '../domain/ids.ts';
 import { FormReader, formValues } from '../domain/validate.ts';
 import { emptyForm, ErrorSummary, Field, Select, type FormState } from '../views/form.tsx';
 import { Notice, render } from '../views/layout.tsx';
+import { DataTable, EmptyRow, PageHead } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 
 const ROLE_LABELS = { admin: 'Admin', member: 'Member' } as const;
@@ -51,52 +52,51 @@ async function usersPage(
     c,
     'Users',
     <>
-      <h1>Users</h1>
-      <p>
-        People listed here sign in with a link emailed to them. Admins can also manage this list; everyone can use the rest of the
-        app.
-      </p>
+      <PageHead title="Users" sub="People listed here sign in with a link emailed to them. Admins also manage this list." />
       {opts.notice && <Notice kind={opts.notice.kind}>{opts.notice.text}</Notice>}
-      <div class="overflow-auto">
-        <table class="striped">
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Last sign-in</th>
-              <th></th>
-            </tr>
-          </thead>
+      <DataTable
+        id="users"
+        noun="users"
+        search={{ placeholder: 'Search users' }}
+        columns={[
+          { label: 'Email', optional: false },
+          { label: 'Name' },
+          { label: 'Role' },
+          { label: 'Status' },
+          { label: 'Last sign-in', sort: 'date' },
+          { label: 'Actions', hiddenLabel: true, noExport: true },
+        ]}
+        body={
           <tbody>
             {rows.length ? (
               rows.map((u) => (
                 <tr>
                   <td>
-                    {u.email}
-                    {!u.active && (
-                      <>
-                        {' '}
-                        <span class="status status-cancelled">Deactivated</span>
-                      </>
-                    )}
+                    <strong>{u.email}</strong>
                   </td>
                   <td>{u.name}</td>
                   <td>{ROLE_LABELS[u.role]}</td>
-                  <td>{u.lastSignInAt ? formatDateShort(u.lastSignInAt.slice(0, 10)) : 'Never'}</td>
+                  <td>
+                    {u.active ? (
+                      <span class="status status-active">Active</span>
+                    ) : (
+                      <span class="status status-cancelled">Deactivated</span>
+                    )}
+                  </td>
+                  <td data-value={u.lastSignInAt ?? ''}>
+                    {u.lastSignInAt ? formatDateShort(u.lastSignInAt.slice(0, 10)) : 'Never'}
+                  </td>
                   <td class="row-actions">
                     <UserActions u={u} />
                   </td>
                 </tr>
               ))
             ) : (
-              <tr>
-                <td colspan={5}>No users yet.</td>
-              </tr>
+              <EmptyRow colspan={6}>No users yet.</EmptyRow>
             )}
           </tbody>
-        </table>
-      </div>
+        }
+      />
 
       <section class="panel">
         <h2>Add a user</h2>

@@ -14,6 +14,7 @@ import { projectRoutes } from './routes/projects.tsx';
 import { scheduleRoutes } from './routes/schedules.tsx';
 import { settingsRoutes } from './routes/settings.tsx';
 import { signInRoutes } from './routes/sign-in.tsx';
+import { transferRoutes } from './routes/transfer.tsx';
 import { userRoutes } from './routes/users.tsx';
 import { render } from './views/layout.tsx';
 
@@ -68,6 +69,8 @@ export function buildApp(deps: AppDeps) {
 
   app.route('/', homeRoutes);
   app.route('/', settingsRoutes);
+  // Before the areas, so /clients/import is not read as a client id.
+  app.route('/', transferRoutes);
   app.route('/', clientRoutes);
   app.route('/', projectRoutes);
   app.route('/', fileRoutes);

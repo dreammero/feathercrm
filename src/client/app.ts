@@ -1,4 +1,6 @@
 // Small browser behaviours used across pages. Bundled to public/app.js and loaded by the layout.
+import './table.ts';
+import './ui.ts';
 import './upload.ts';
 
 // A form or submit button with data-confirm asks before submitting (inline handlers are blocked by the CSP).

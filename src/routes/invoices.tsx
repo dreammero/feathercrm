@@ -30,7 +30,9 @@ import { parseNumberFormat } from '../domain/numbering.ts';
 import { FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { amountInWords } from '../domain/words.ts';
 import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
-import { DocumentView, InvoiceEditor, InvoiceRows, TotalsPanel } from '../views/invoice.tsx';
+import { Icon } from '../views/icons.tsx';
+import { DocumentView, INVOICE_COLUMNS, InvoiceEditor, InvoiceRows, TotalsPanel } from '../views/invoice.tsx';
+import { DataTable, PageHead, ToolbarSelect } from '../views/table.tsx';
 import { fragment, isHtmx, Notice, render } from '../views/layout.tsx';
 import type { AppEnv } from './env.ts';
 import { documentFor } from './invoice-pdf.ts';
@@ -439,60 +441,63 @@ export const invoiceRoutes = new Hono<AppEnv>()
     const status = c.req.query('status');
     const rows = await listInvoices(deps.db, { clientId: clientId || undefined, status: isStatus(status) ? status : undefined });
     const indian = (await loadSettings(deps)).indianGrouping;
-    if (isHtmx(c)) return fragment(c, <InvoiceRows rows={rows} indian={indian} id="invoice-rows" />);
+    if (isHtmx(c)) return fragment(c, <InvoiceRows rows={rows} indian={indian} id="invoice-rows" select />);
     const clients = await activeClients(deps.db);
-    const filters = emptyForm({ client: clientId, status: isStatus(status) ? status : '' });
+    const status_ = isStatus(status) ? status : '';
+    const clientCount = new Set(rows.map((r) => r.clientId)).size;
     return render(
       c,
       'Proformas',
       <>
-        <hgroup class="page-head">
-          <h1>Proformas</h1>
+        <PageHead
+          title="Proformas"
+          sub={`${rows.length} proforma${rows.length === 1 ? '' : 's'} for ${clientCount} client${clientCount === 1 ? '' : 's'}`}
+        >
           <a href={clientId ? `/invoices/new?client=${clientId}` : '/invoices/new'} role="button">
+            <Icon name="plus" />
             New proforma
           </a>
-        </hgroup>
-        <form
-          method="get"
-          action="/invoices"
-          class="grid filters"
-          hx-get="/invoices"
-          hx-trigger="change"
-          hx-target="#invoice-rows"
-          hx-swap="outerHTML"
-        >
-          <Select
-            form={filters}
-            name="client"
-            label="Client"
-            placeholder="All clients"
-            options={clients.map((cl) => [cl.id, cl.name])}
-          />
-          <Select
-            form={filters}
-            name="status"
-            label="Status"
-            placeholder="Any status"
-            options={INVOICE_STATUSES.map((s) => [s, STATUS_LABELS[s]])}
-          />
-          <noscript>
-            <button type="submit">Filter</button>
-          </noscript>
-        </form>
-        <div class="overflow-auto">
-          <table class="striped">
-            <thead>
-              <tr>
-                <th>Number</th>
-                <th>Client</th>
-                <th>Date</th>
-                <th class="num">Total (NPR)</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <InvoiceRows rows={rows} indian={indian} id="invoice-rows" />
-          </table>
-        </div>
+        </PageHead>
+        <DataTable
+          id="proformas"
+          noun="proformas"
+          select
+          search={{ placeholder: 'Search proformas' }}
+          filters={
+            <form
+              method="get"
+              action="/invoices"
+              class="table-filters"
+              hx-get="/invoices"
+              hx-trigger="change"
+              hx-target="#invoice-rows"
+              hx-swap="outerHTML"
+            >
+              <ToolbarSelect
+                name="client"
+                label="Client"
+                value={clientId}
+                placeholder="All clients"
+                options={clients.map((cl) => [cl.id, cl.name])}
+              />
+              <ToolbarSelect
+                name="status"
+                label="Status"
+                value={status_}
+                placeholder="Any status"
+                options={INVOICE_STATUSES.map((s) => [s, STATUS_LABELS[s]])}
+              />
+              <noscript>
+                <button type="submit" class="secondary">
+                  Filter
+                </button>
+              </noscript>
+            </form>
+          }
+          exportAll="/invoices/export.csv"
+          columns={INVOICE_COLUMNS}
+          body={<InvoiceRows rows={rows} indian={indian} id="invoice-rows" select />}
+        />
       </>,
     );
   })

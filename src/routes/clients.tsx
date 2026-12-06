@@ -7,7 +7,9 @@ import { clients, contacts } from '../db/schema.ts';
 import { ulid } from '../domain/ids.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { Checkbox, emptyForm, ErrorSummary, Field, TextArea, type FormState } from '../views/form.tsx';
+import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
+import { DataTable, EmptyRow, PageHead, SelectCell } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 import { ProjectTable } from './projects.tsx';
 
@@ -27,7 +29,7 @@ function clientToForm(c: Client): FormValues {
   };
 }
 
-function parseClient(values: FormValues) {
+export function parseClient(values: FormValues) {
   const f = new FormReader(values);
   const data = {
     name: f.text('name', 'Name'),
@@ -60,66 +62,72 @@ function parseContact(values: FormValues, prefix: string) {
 // ---------- views ----------
 
 function ClientRows(p: { rows: Client[] }) {
-  if (!p.rows.length)
-    return (
-      <tbody id="client-rows">
-        <tr>
-          <td colspan={3}>No clients found.</td>
-        </tr>
-      </tbody>
-    );
   return (
     <tbody id="client-rows">
-      {p.rows.map((c) => (
-        <tr>
-          <td>
-            <a href={`/clients/${c.id}`}>{c.name}</a>
-          </td>
-          <td>{c.billingEmail ?? ''}</td>
-          <td>{c.phone ?? ''}</td>
-        </tr>
-      ))}
+      {p.rows.length ? (
+        p.rows.map((c) => (
+          <tr>
+            <SelectCell label={`Select ${c.name}`} />
+            <td>
+              <a href={`/clients/${c.id}`} class="row-link">
+                {c.name}
+              </a>
+            </td>
+            <td>{c.billingEmail ?? ''}</td>
+            <td>{c.phone ?? ''}</td>
+            <td>{c.panVat ?? ''}</td>
+            <td>
+              {c.archivedAt ? (
+                <span class="status status-cancelled">Archived</span>
+              ) : (
+                <span class="status status-active">Active</span>
+              )}
+            </td>
+          </tr>
+        ))
+      ) : (
+        <EmptyRow colspan={6}>No clients found.</EmptyRow>
+      )}
     </tbody>
   );
 }
 
 function ClientList(p: { rows: Client[]; q: string; archived: boolean }) {
+  const count = `${p.rows.length} ${p.archived ? 'archived' : 'active'} client${p.rows.length === 1 ? '' : 's'}`;
   return (
     <>
-      <hgroup class="page-head">
-        <h1>{p.archived ? 'Archived clients' : 'Clients'}</h1>
+      <PageHead title={p.archived ? 'Archived clients' : 'Clients'} sub={count}>
         <a href="/clients/new" role="button">
+          <Icon name="plus" />
           New client
         </a>
-      </hgroup>
-      <form method="get" action="/clients" role="search">
-        <input
-          type="search"
-          name="q"
-          value={p.q}
-          placeholder="Search by name"
-          aria-label="Search clients by name"
-          hx-get="/clients"
-          hx-trigger="input changed delay:300ms, search"
-          hx-target="#client-rows"
-          hx-swap="outerHTML"
-          hx-include="[name=archived]"
-        />
-        {p.archived && <input type="hidden" name="archived" value="1" />}
-      </form>
-      <div class="overflow-auto">
-        <table class="striped">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Billing email</th>
-              <th>Phone</th>
-            </tr>
-          </thead>
-          <ClientRows rows={p.rows} />
-        </table>
-      </div>
-      <p>{p.archived ? <a href="/clients">Show active clients</a> : <a href="/clients?archived=1">Show archived clients</a>}</p>
+      </PageHead>
+      <DataTable
+        id="clients"
+        noun="clients"
+        select
+        search={{ placeholder: 'Search clients', action: '/clients', value: p.q }}
+        filters={
+          <nav class="segmented" aria-label="Client list">
+            <a href="/clients" aria-current={p.archived ? undefined : 'page'}>
+              Active
+            </a>
+            <a href="/clients?archived=1" aria-current={p.archived ? 'page' : undefined}>
+              Archived
+            </a>
+          </nav>
+        }
+        exportAll="/clients/export.csv"
+        importHref="/clients/import"
+        columns={[
+          { label: 'Name', optional: false },
+          { label: 'Billing email' },
+          { label: 'Phone' },
+          { label: 'PAN/VAT no.' },
+          { label: 'Status' },
+        ]}
+        body={<ClientRows rows={p.rows} />}
+      />
     </>
   );
 }
@@ -325,15 +333,13 @@ function ClientDetail(p: { client: Client; contacts: ContactsProps; projects: Pr
       </dl>
       <ContactsSection {...p.contacts} />
       <section id="projects">
-        <hgroup class="page-head">
-          <h2>Projects</h2>
-          {!c.archivedAt && (
-            <a href={`/projects/new?client=${c.id}`} role="button" class="secondary outline">
-              New project
-            </a>
-          )}
-        </hgroup>
-        {p.projects.length ? <ProjectTable rows={p.projects} showClient={false} /> : <p>No projects yet.</p>}
+        <ProjectTable rows={p.projects} showClient={false} />
+        {!c.archivedAt && (
+          <a href={`/projects/new?client=${c.id}`} role="button" class="secondary outline">
+            <Icon name="plus" />
+            New project
+          </a>
+        )}
       </section>
       <p>
         <a href={`/audit?entity=client&id=${c.id}`}>History</a>

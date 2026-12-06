@@ -4,6 +4,7 @@ import { formatDateLong, periodText } from '../domain/format.ts';
 import type { LineValues } from '../domain/invoice-form.ts';
 import { draftDate, FREQUENCY_LABELS, periodEnd } from '../domain/recurring.ts';
 import { ErrorSummary, Field, Select, type FormState } from './form.tsx';
+import { EmptyRow, type Column } from './table.tsx';
 
 const blankLine: LineValues = {
   description: '',
@@ -179,6 +180,15 @@ export function nextDraftText(s: ScheduleWithClient, today: string): string {
   return on <= today ? 'Due: at the next morning run' : formatDateLong(on);
 }
 
+export const SCHEDULE_COLUMNS: Column[] = [
+  { label: 'Name', optional: false },
+  { label: 'Client' },
+  { label: 'Frequency' },
+  { label: 'Next period', sort: false },
+  { label: 'Next draft', sort: false },
+  { label: 'Status' },
+];
+
 export function ScheduleRows(p: { rows: ScheduleWithClient[]; today: string }) {
   return (
     <tbody>
@@ -186,18 +196,21 @@ export function ScheduleRows(p: { rows: ScheduleWithClient[]; today: string }) {
         p.rows.map((s) => (
           <tr>
             <td>
-              <a href={`/schedules/${s.id}`}>{s.name}</a>
+              <a href={`/schedules/${s.id}`} class="row-link">
+                {s.name}
+              </a>
             </td>
             <td>{s.clientName}</td>
             <td>{FREQUENCY_LABELS[s.frequency]}</td>
             <td>{nextPeriodText(s)}</td>
             <td>{nextDraftText(s, p.today)}</td>
+            <td>
+              <span class={`status ${s.active ? 'status-active' : 'status-paused'}`}>{s.active ? 'Active' : 'Paused'}</span>
+            </td>
           </tr>
         ))
       ) : (
-        <tr>
-          <td colspan={5}>No recurring schedules yet.</td>
-        </tr>
+        <EmptyRow colspan={6}>No recurring schedules yet.</EmptyRow>
       )}
     </tbody>
   );

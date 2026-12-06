@@ -18,7 +18,9 @@ import { formValues, type FieldErrors, type FormValues } from '../domain/validat
 import { emptyForm, type FormState } from '../views/form.tsx';
 import { InvoiceRows } from '../views/invoice.tsx';
 import { Notice, render } from '../views/layout.tsx';
-import { nextDraftText, nextPeriodText, ScheduleForm, ScheduleRows } from '../views/schedule.tsx';
+import { nextDraftText, nextPeriodText, SCHEDULE_COLUMNS, ScheduleForm, ScheduleRows } from '../views/schedule.tsx';
+import { Icon } from '../views/icons.tsx';
+import { DataTable, PageHead } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 
 type Ctx = Context<AppEnv>;
@@ -223,29 +225,22 @@ export const scheduleRoutes = new Hono<AppEnv>()
       c,
       'Recurring',
       <>
-        <hgroup class="page-head">
-          <h1>Recurring</h1>
+        <PageHead
+          title="Recurring"
+          sub="Drafts are created each morning (06:00 Nepal time) and emailed to the approver in Settings."
+        >
           <a href="/schedules/new" role="button">
+            <Icon name="plus" />
             New schedule
           </a>
-        </hgroup>
-        <p>
-          <small>Drafts are created each morning (06:00 Nepal time) and listed in an email to the approver in Settings.</small>
-        </p>
-        <div class="overflow-auto">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Client</th>
-                <th>Frequency</th>
-                <th>Next period</th>
-                <th>Next draft</th>
-              </tr>
-            </thead>
-            <ScheduleRows rows={rows} today={todayNpt(c.get('deps').clock.now())} />
-          </table>
-        </div>
+        </PageHead>
+        <DataTable
+          id="schedules"
+          noun="schedules"
+          search={{ placeholder: 'Search schedules' }}
+          columns={SCHEDULE_COLUMNS}
+          body={<ScheduleRows rows={rows} today={todayNpt(c.get('deps').clock.now())} />}
+        />
       </>,
     );
   })

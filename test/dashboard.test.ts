@@ -143,6 +143,19 @@ describe('dashboard', () => {
     expect(html).toContain('<main id="content"');
     expect(html).toMatch(/<a href="\/clients" aria-current="page"/);
     expect(html).not.toMatch(/<a href="\/" aria-current="page"/);
-    expect(html).toContain('data-theme="light"');
+    expect(html).toContain('src="/images/feather-mark.png"');
+  });
+
+  it('follows the system theme until the user picks one, then keeps it', async () => {
+    const t = testApp();
+    const system = await (await t.request('/')).text();
+    expect(system).toMatch(/<html lang="en">/);
+    expect(system).toContain('data-theme-toggle');
+    const dark = await (await t.request('/', { headers: { cookie: 'feather_theme=dark' } })).text();
+    expect(dark).toMatch(/<html lang="en" data-theme="dark">/);
+    const light = await (await t.request('/', { headers: { cookie: 'feather_theme=light' } })).text();
+    expect(light).toMatch(/<html lang="en" data-theme="light">/);
+    const junk = await (await t.request('/', { headers: { cookie: 'feather_theme="><script>' } })).text();
+    expect(junk).toMatch(/<html lang="en">/);
   });
 });

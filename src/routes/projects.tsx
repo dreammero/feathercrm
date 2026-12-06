@@ -7,7 +7,10 @@ import { PROJECT_STATUSES, projects } from '../db/schema.ts';
 import { ulid } from '../domain/ids.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { emptyForm, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
+import { Icon } from '../views/icons.tsx';
 import { fragment, isHtmx, render } from '../views/layout.tsx';
+import { DataTable, EmptyRow, PageHead, SelectCell, ToolbarSelect, type Column } from '../views/table.tsx';
+import { formatDateShort } from '../domain/format.ts';
 import type { AppEnv } from './env.ts';
 import { FilesSection } from './files.tsx';
 
@@ -55,47 +58,52 @@ async function parseProject(c: Ctx, values: FormValues, currentClientId?: string
 
 // ---------- views ----------
 
-export function ProjectRows(p: { rows: ProjectWithClient[]; showClient?: boolean; id?: string }) {
-  const cols = p.showClient === false ? 4 : 5;
+export function ProjectRows(p: { rows: ProjectWithClient[]; showClient?: boolean; id?: string; select?: boolean }) {
+  const cols = (p.showClient === false ? 4 : 5) + (p.select ? 1 : 0);
   return (
     <tbody id={p.id}>
       {p.rows.length ? (
         p.rows.map((r) => (
           <tr>
+            {p.select && <SelectCell label={`Select ${r.name}`} />}
             <td>
-              <a href={`/projects/${r.id}`}>{r.name}</a>
+              <a href={`/projects/${r.id}`} class="row-link">
+                {r.name}
+              </a>
             </td>
             {p.showClient !== false && <td>{r.clientName}</td>}
-            <td>{STATUS_LABELS[r.status]}</td>
-            <td>{r.startDate ?? ''}</td>
-            <td>{r.endDate ?? ''}</td>
+            <td>
+              <span class={`status status-${r.status}`}>{STATUS_LABELS[r.status]}</span>
+            </td>
+            <td data-value={r.startDate ?? ''}>{r.startDate ? formatDateShort(r.startDate) : ''}</td>
+            <td data-value={r.endDate ?? ''}>{r.endDate ? formatDateShort(r.endDate) : ''}</td>
           </tr>
         ))
       ) : (
-        <tr>
-          <td colspan={cols}>No projects found.</td>
-        </tr>
+        <EmptyRow colspan={cols}>No projects found.</EmptyRow>
       )}
     </tbody>
   );
 }
 
-export function ProjectTable(p: { rows: ProjectWithClient[]; showClient?: boolean; bodyId?: string }) {
+const PROJECT_COLUMNS = (showClient: boolean): Column[] => [
+  { label: 'Project', optional: false },
+  ...(showClient ? [{ label: 'Client' }] : []),
+  { label: 'Status' },
+  { label: 'Start', sort: 'date' },
+  { label: 'End', sort: 'date' },
+];
+
+/** A client's projects (client page): the table without toolbar. */
+export function ProjectTable(p: { rows: ProjectWithClient[]; showClient?: boolean }) {
   return (
-    <div class="overflow-auto">
-      <table class="striped">
-        <thead>
-          <tr>
-            <th>Project</th>
-            {p.showClient !== false && <th>Client</th>}
-            <th>Status</th>
-            <th>Start</th>
-            <th>End</th>
-          </tr>
-        </thead>
-        <ProjectRows rows={p.rows} showClient={p.showClient} id={p.bodyId} />
-      </table>
-    </div>
+    <DataTable
+      id="client-projects"
+      noun="projects"
+      title={<h2>Projects</h2>}
+      columns={PROJECT_COLUMNS(p.showClient !== false)}
+      body={<ProjectRows rows={p.rows} showClient={p.showClient} />}
+    />
   );
 }
 
@@ -105,38 +113,51 @@ function ProjectList(p: {
   clientId: string;
   status: string;
 }) {
-  const filters = emptyForm({ client: p.clientId, status: p.status });
   const newHref = p.clientId ? `/projects/new?client=${p.clientId}` : '/projects/new';
+  const active = p.rows.filter((r) => r.status === 'active').length;
   return (
     <>
-      <hgroup class="page-head">
-        <h1>Projects</h1>
+      <PageHead title="Projects" sub={`${p.rows.length} project${p.rows.length === 1 ? '' : 's'}, ${active} active`}>
         <a href={newHref} role="button">
+          <Icon name="plus" />
           New project
         </a>
-      </hgroup>
-      <form
-        method="get"
-        action="/projects"
-        class="grid filters"
-        hx-get="/projects"
-        hx-trigger="change"
-        hx-target="#project-rows"
-        hx-swap="outerHTML"
-      >
-        <Select
-          form={filters}
-          name="client"
-          label="Client"
-          placeholder="All clients"
-          options={p.clients.map((c) => [c.id, c.name])}
-        />
-        <Select form={filters} name="status" label="Status" placeholder="Any status" options={STATUS_OPTIONS} />
-        <noscript>
-          <button type="submit">Filter</button>
-        </noscript>
-      </form>
-      <ProjectTable rows={p.rows} bodyId="project-rows" />
+      </PageHead>
+      <DataTable
+        id="projects"
+        noun="projects"
+        select
+        search={{ placeholder: 'Search projects' }}
+        filters={
+          <form
+            method="get"
+            action="/projects"
+            class="table-filters"
+            hx-get="/projects"
+            hx-trigger="change"
+            hx-target="#project-rows"
+            hx-swap="outerHTML"
+          >
+            <ToolbarSelect
+              name="client"
+              label="Client"
+              value={p.clientId}
+              placeholder="All clients"
+              options={p.clients.map((c) => [c.id, c.name])}
+            />
+            <ToolbarSelect name="status" label="Status" value={p.status} placeholder="Any status" options={STATUS_OPTIONS} />
+            <noscript>
+              <button type="submit" class="secondary">
+                Filter
+              </button>
+            </noscript>
+          </form>
+        }
+        exportAll="/projects/export.csv"
+        importHref="/projects/import"
+        columns={PROJECT_COLUMNS(true)}
+        body={<ProjectRows rows={p.rows} id="project-rows" select />}
+      />
     </>
   );
 }
@@ -212,7 +233,7 @@ export const projectRoutes = new Hono<AppEnv>()
     const clientId = c.req.query('client') ?? '';
     const status = c.req.query('status');
     const rows = await listProjects(db, { clientId: clientId || undefined, status: isStatus(status) ? status : undefined });
-    if (isHtmx(c)) return fragment(c, <ProjectRows rows={rows} id="project-rows" />);
+    if (isHtmx(c)) return fragment(c, <ProjectRows rows={rows} id="project-rows" select />);
     const clients = await clientOptions(c);
     return render(
       c,

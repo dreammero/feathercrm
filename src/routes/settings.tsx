@@ -10,6 +10,7 @@ import { parseNumberFormat } from '../domain/numbering.ts';
 import { changedFields, FormReader, formValues, type FormValues } from '../domain/validate.ts';
 import { Checkbox, ErrorSummary, Field, Select, TextArea, type FormState } from '../views/form.tsx';
 import { Notice, render } from '../views/layout.tsx';
+import { PageHead } from '../views/table.tsx';
 import type { AppEnv } from './env.ts';
 
 type SettingsRow = typeof settings.$inferSelect;
@@ -127,11 +128,13 @@ function ImageUpload(p: { name: ImageName; stored: boolean; version: string; err
   return (
     <section class="image-upload" id={p.name}>
       <h3>{title}</h3>
-      {p.stored ? (
-        <img src={`/settings/${p.name}?v=${encodeURIComponent(p.version)}`} alt={`Current ${noun}`} class="logo-preview" />
-      ) : (
-        <p>Not set.</p>
-      )}
+      <div class="image-preview">
+        {p.stored ? (
+          <img src={`/settings/${p.name}?v=${encodeURIComponent(p.version)}`} alt={`Current ${noun}`} />
+        ) : (
+          <span>Not set</span>
+        )}
+      </div>
       <form method="post" action={`/settings/${p.name}`} enctype="multipart/form-data">
         <label>
           <small>{hint}</small>
@@ -165,18 +168,52 @@ function ImageUpload(p: { name: ImageName; stored: boolean; version: string; err
   );
 }
 
+const TABS = [
+  ['company', 'Company'],
+  ['bank', 'Bank account'],
+  ['proformas', 'Proformas'],
+  ['email', 'Email'],
+  ['images', 'Images'],
+  ['counters', 'Numbering'],
+] as const;
+type TabId = (typeof TABS)[number][0];
+
+/** A section of the settings page. Without JavaScript all panels show one after another. */
+function Panel(p: { id: TabId; title: string; intro?: string; children: unknown; save?: boolean }) {
+  return (
+    <section id={p.id} role="tabpanel" aria-labelledby={`${p.id}-tab`} class="tab-panel card">
+      <header class="card-head">
+        <h2>{p.title}</h2>
+        {p.intro && <p>{p.intro}</p>}
+      </header>
+      {p.children}
+      {p.save && (
+        <footer class="card-foot">
+          <button type="submit">Save settings</button>
+        </footer>
+      )}
+    </section>
+  );
+}
+
 function SettingsPage(p: PageProps) {
   const form = p.form;
   const counterForm = p.counterForm ?? { values: { fy: p.currentFy }, errors: {} };
   const known = p.counters.some((c) => c.fy === p.currentFy) ? p.counters : [{ fy: p.currentFy, nextSeq: 1 }, ...p.counters];
   return (
     <>
-      <h1>Settings</h1>
+      <PageHead title="Settings" sub="Company details, proforma defaults and email, saved for everyone." />
       {p.notice && <Notice>{p.notice}</Notice>}
-      <form method="post" action="/settings">
+      <div class="tabs" role="tablist" aria-label="Settings sections" data-tabs>
+        {TABS.map(([id, label], i) => (
+          <a id={`${id}-tab`} role="tab" href={`#${id}`} aria-controls={id} aria-selected={i === 0 ? 'true' : 'false'}>
+            {label}
+          </a>
+        ))}
+      </div>
+      <form method="post" action="/settings" class="tab-panels">
         <ErrorSummary form={form} />
-        <article>
-          <h2>Company</h2>
+        <Panel id="company" title="Company" intro="Printed in the header of every proforma." save>
           <div class="grid">
             <Field form={form} name="company_name" label="Company name" required />
             <Field form={form} name="registration_no" label="Registration no." />
@@ -195,9 +232,8 @@ function SettingsPage(p: PageProps) {
             <Field form={form} name="website" label="Website" />
           </div>
           <Field form={form} name="brand_color" label="Brand colour" hint="Table header colour on the proforma, e.g. #B57EDC." />
-        </article>
-        <article>
-          <h2>Bank account (printed on every proforma)</h2>
+        </Panel>
+        <Panel id="bank" title="Bank account" intro="Printed on every proforma, beside the payment QR." save>
           <div class="grid">
             <Field form={form} name="bank_name" label="Bank name" />
             <Field form={form} name="bank_branch" label="Branch" />
@@ -206,9 +242,8 @@ function SettingsPage(p: PageProps) {
             <Field form={form} name="bank_account_holder" label="Account holder" />
             <Field form={form} name="bank_account_number" label="Account number" />
           </div>
-        </article>
-        <article>
-          <h2>Proformas</h2>
+        </Panel>
+        <Panel id="proformas" title="Proformas" intro="Defaults for new proformas." save>
           <div class="grid">
             <Field
               form={form}
@@ -221,7 +256,6 @@ function SettingsPage(p: PageProps) {
             <Field form={form} name="default_due_days" label="Due in (days)" type="number" hint="Leave empty for no due date." />
           </div>
           <TextArea form={form} name="default_note" label="Proforma note" required rows={2} />
-          <Checkbox form={form} name="indian_grouping" label="Indian digit grouping (1,25,000.00)" />
           <Select
             form={form}
             name="date_style"
@@ -232,9 +266,9 @@ function SettingsPage(p: PageProps) {
               ['both', 'AD with BS (October 14, 2025 (2082-06-28 BS))'],
             ]}
           />
-        </article>
-        <article>
-          <h2>Email</h2>
+          <Checkbox form={form} name="indian_grouping" label="Indian digit grouping (1,25,000.00)" />
+        </Panel>
+        <Panel id="email" title="Email" intro="How proformas and recurring drafts are emailed." save>
           <div class="grid">
             <Field
               form={form}
@@ -265,38 +299,36 @@ function SettingsPage(p: PageProps) {
             />
             <Field form={form} name="default_lead_days" label="Recurring lead time (days)" type="number" required />
           </div>
-        </article>
-        <button type="submit">Save settings</button>
+        </Panel>
       </form>
 
-      <article id="images">
-        <h2>Images on the proforma</h2>
-        <p>PNG or JPEG, at most 1 MB each.</p>
+      <Panel id="images" title="Images on the proforma" intro="PNG or JPEG, at most 1 MB each.">
         <div class="image-grid">
           {(Object.keys(IMAGES) as ImageName[]).map((name) => (
             <ImageUpload name={name} stored={!!p.row[IMAGES[name].column]} version={p.row.updatedAt} error={p.imageError} />
           ))}
         </div>
-      </article>
+      </Panel>
 
-      <article id="counters">
-        <h2>Proforma numbering</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Fiscal year</th>
-              <th>Next number</th>
-            </tr>
-          </thead>
-          <tbody>
-            {known.map((c) => (
+      <Panel id="counters" title="Proforma numbering" intro="The next number of each fiscal year. Numbers are never reused.">
+        <div class="overflow-auto">
+          <table>
+            <thead>
               <tr>
-                <td>{c.fy}</td>
-                <td>{c.nextSeq}</td>
+                <th>Fiscal year</th>
+                <th class="num">Next number</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {known.map((c) => (
+                <tr>
+                  <td>{c.fy}</td>
+                  <td class="num">{c.nextSeq}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <form method="post" action="/settings/counters">
           <ErrorSummary form={counterForm} />
           <div class="grid">
@@ -314,7 +346,7 @@ function SettingsPage(p: PageProps) {
             Set next number
           </button>
         </form>
-      </article>
+      </Panel>
     </>
   );
 }

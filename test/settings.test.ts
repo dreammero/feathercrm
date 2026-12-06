@@ -34,6 +34,18 @@ const valid = {
 const settingsRow = () => env.DB.prepare(`SELECT * FROM settings WHERE id = 1`).first<Record<string, unknown>>();
 
 describe('settings page', () => {
+  it('splits the settings into tabs, one panel per section, and keeps one form for the saved fields', async () => {
+    const html = await (await testApp().request('/settings')).text();
+    expect(html).toContain('role="tablist"');
+    const tabs = [...html.matchAll(/<a[^>]*role="tab"[^>]*href="#([a-z-]+)"/g)].map((m) => m[1]);
+    expect(tabs).toEqual(['company', 'bank', 'proformas', 'email', 'images', 'counters']);
+    for (const id of tabs) expect(html).toMatch(new RegExp(`<section[^>]*id="${id}"[^>]*role="tabpanel"`));
+    // Company, bank, proformas and email are saved together by the one settings form.
+    const start = html.indexOf('<form method="post" action="/settings"');
+    const form = html.slice(start, html.indexOf('</form>', start));
+    for (const id of ['company', 'bank', 'proformas', 'email']) expect(form).toContain(`id="${id}"`);
+  });
+
   it('shows the seeded company details', async () => {
     const res = await testApp().request('/settings');
     expect(res.status).toBe(200);
