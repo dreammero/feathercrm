@@ -76,6 +76,8 @@ export interface Config {
   appUrl: string;
   /** Sender of the app's own emails (sign-in links); proformas use the sender in Settings. */
   mailFrom: { email: string; name: string };
+  /** Local development only: show sign-in links on the page instead of emailing them (devSignInAllowed). */
+  devSignIn?: boolean;
 }
 
 export interface AppDeps {

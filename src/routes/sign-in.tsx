@@ -7,6 +7,7 @@ import { consumeLink, findUserByEmail, linksSince, linkUser } from '../db/repo/u
 import { sessions, signInTokens, users } from '../db/schema.ts';
 import {
   addMinutes,
+  isLoopbackHost,
   isSecret,
   MAX_LINKS_PER_HOUR,
   newSecret,
@@ -38,6 +39,7 @@ function signInPage(c: Context<AppEnv>, form: FormState, status: ContentfulStatu
     'Sign in',
     <SignInCard title="Sign in">
       <p>Enter your email address and we will send you a link to sign in.</p>
+      {showsLinks(c) && <p class="notice">Development: the link is shown on the next page and no email is sent.</p>}
       <form method="post" action="/sign-in" data-submit-once>
         <Field form={form} name="email" label="Email" type="email" required autofocus />
         <button type="submit">Email me a sign-in link</button>
@@ -61,25 +63,68 @@ function invalidLink(c: Context<AppEnv>) {
   );
 }
 
+/** A new single-use link for a user: only its hash is stored. */
+async function newLink(deps: AppDeps, userId: string): Promise<string> {
+  const token = newSecret();
+  const now = deps.clock.now();
+  await deps.db.insert(signInTokens).values({
+    tokenHash: await sha256Hex(token),
+    userId,
+    createdAt: now.toISOString(),
+    expiresAt: addMinutes(now, SIGN_IN_LINK_MINUTES),
+  });
+  return `${deps.config.appUrl}/sign-in/verify?token=${token}`;
+}
+
 /** Sends a link to an active user, at most MAX_LINKS_PER_HOUR per hour. Silent otherwise: the page never tells. */
 async function sendLink(deps: AppDeps, email: string) {
   const user = await findUserByEmail(deps.db, email);
   if (!user?.active) return;
-  const now = deps.clock.now();
-  if ((await linksSince(deps.db, user.id, addMinutes(now, -60))) >= MAX_LINKS_PER_HOUR) return;
-  const token = newSecret();
-  await deps.db.insert(signInTokens).values({
-    tokenHash: await sha256Hex(token),
-    userId: user.id,
-    createdAt: now.toISOString(),
-    expiresAt: addMinutes(now, SIGN_IN_LINK_MINUTES),
-  });
-  const link = `${deps.config.appUrl}/sign-in/verify?token=${token}`;
+  if ((await linksSince(deps.db, user.id, addMinutes(deps.clock.now(), -60))) >= MAX_LINKS_PER_HOUR) return;
+  const link = await newLink(deps, user.id);
   try {
     await deps.mailer.send(signInMail({ to: user.email, link, from: deps.config.mailFrom }));
   } catch (e) {
     console.error('sign-in email failed', e);
   }
+}
+
+/** Development on this machine only (Config.devSignIn and a loopback request): the link goes on the page. */
+const showsLinks = (c: Context<AppEnv>) => !!c.get('deps').config.devSignIn && isLoopbackHost(new URL(c.req.url).hostname);
+
+async function devLinkPage(c: Context<AppEnv>, email: string) {
+  const deps = c.get('deps');
+  const user = await findUserByEmail(deps.db, email);
+  if (!user?.active)
+    return render(
+      c,
+      'No account',
+      <SignInCard title="No active account">
+        <p>
+          <strong>{email}</strong> has no active account in this database. Add it with{' '}
+          <code>pnpm user:add {email} --admin --local</code>.
+        </p>
+        <p>
+          <a href="/sign-in">Use another address</a>
+        </p>
+      </SignInCard>,
+    );
+  const link = await newLink(deps, user.id);
+  return render(
+    c,
+    'Sign-in link',
+    <SignInCard title="Sign-in link">
+      <p class="notice">Development: the link is shown here and no email is sent.</p>
+      <p>
+        <a href={link} role="button">
+          Continue as {user.email}
+        </a>
+      </p>
+      <p>
+        <small>It works once and expires in {SIGN_IN_LINK_MINUTES} minutes.</small>
+      </p>
+    </SignInCard>,
+  );
 }
 
 export const signInRoutes = new Hono<AppEnv>()
@@ -90,6 +135,7 @@ export const signInRoutes = new Hono<AppEnv>()
     const f = new FormReader(values);
     const email = f.email('email', 'Email', { required: true });
     if (!f.ok || !email) return signInPage(c, { values, errors: f.errors }, 422);
+    if (showsLinks(c)) return devLinkPage(c, email);
     await sendLink(c.get('deps'), email);
     return render(
       c,

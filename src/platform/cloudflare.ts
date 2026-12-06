@@ -4,6 +4,7 @@ import { d1Db } from '../adapters/d1.ts';
 import { s3FileStore } from '../adapters/s3.ts';
 import { buildApp } from '../app.tsx';
 import { sessionAuthenticator } from '../auth.ts';
+import { devSignInAllowed } from '../domain/auth.ts';
 import { runDailyJobs } from '../jobs/daily.ts';
 import { MailError, type AppDeps, type FileStore, type Mailer } from '../ports/index.ts';
 
@@ -61,7 +62,11 @@ function depsFor(env: WorkerEnv): AppDeps {
     mailer: mailerFor(env),
     auth: sessionAuthenticator({ db, clock }),
     clock,
-    config: { appUrl: env.APP_URL, mailFrom: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME } },
+    config: {
+      appUrl: env.APP_URL,
+      mailFrom: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME },
+      devSignIn: devSignInAllowed(env),
+    },
   };
 }
 

@@ -9,6 +9,25 @@ export const SESSION_COOKIE = 'feather_session';
 
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** A host name that only this machine can reach. */
+export const isLoopbackHost = (hostname: string) => LOOPBACK_HOSTS.has(hostname);
+
+/**
+ * Local development may show sign-in links on the page instead of emailing them. Only when ENVIRONMENT is
+ * exactly "development" (set in .dev.vars, never deployed) and APP_URL is this machine. The sign-in route
+ * also checks that the request itself came to a loopback host.
+ */
+export function devSignInAllowed(env: { ENVIRONMENT?: string; APP_URL?: string }): boolean {
+  if (env.ENVIRONMENT !== 'development') return false;
+  try {
+    return isLoopbackHost(new URL(env.APP_URL ?? '').hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** 32 random bytes, base64url without padding (43 characters). */
 export function newSecret(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));

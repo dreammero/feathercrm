@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { sha256Hex } from '../src/domain/auth.ts';
+import { buildApp } from '../src/app.tsx';
+import { devSignInAllowed, sha256Hex } from '../src/domain/auth.ts';
 import { runDailyJobs } from '../src/jobs/daily.ts';
 import { addUser, linkToken, mutableClock, sessionApp, signIn, wipeUsers } from './fixtures.ts';
-import { APP_URL } from './helpers.ts';
+import { APP_URL, testDeps } from './helpers.ts';
 
 beforeEach(wipeUsers);
 
@@ -171,5 +172,78 @@ describe('signing in with an emailed link', () => {
     const count = async (table: string) => (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n;
     expect(await count('sessions')).toBe(0);
     expect(await count('sign_in_tokens')).toBe(0);
+  });
+});
+
+describe('local sign-in without email (development only)', () => {
+  const LOCAL = 'http://localhost:8787';
+
+  it('is allowed only for ENVIRONMENT=development with a local APP_URL', () => {
+    expect(devSignInAllowed({ ENVIRONMENT: 'development', APP_URL: 'http://localhost:8787' })).toBe(true);
+    expect(devSignInAllowed({ ENVIRONMENT: 'development', APP_URL: 'http://127.0.0.1:8787' })).toBe(true);
+    // Production: no ENVIRONMENT, or any other value, or a public APP_URL.
+    expect(devSignInAllowed({ APP_URL: 'http://localhost:8787' })).toBe(false);
+    expect(devSignInAllowed({ ENVIRONMENT: 'production', APP_URL: 'http://localhost:8787' })).toBe(false);
+    expect(devSignInAllowed({ ENVIRONMENT: 'Development', APP_URL: 'http://localhost:8787' })).toBe(false);
+    expect(devSignInAllowed({ ENVIRONMENT: 'development', APP_URL: 'https://crm.merodream.com' })).toBe(false);
+    expect(devSignInAllowed({ ENVIRONMENT: 'development', APP_URL: 'http://localhost.merodream.com' })).toBe(false);
+    expect(devSignInAllowed({ ENVIRONMENT: 'development', APP_URL: 'not a url' })).toBe(false);
+  });
+
+  function localApp(devSignIn: boolean) {
+    const deps = testDeps({
+      sessions: true,
+      config: { appUrl: LOCAL, mailFrom: { email: 'no-reply@crm.test', name: 'Feather CRM' }, devSignIn },
+    });
+    const app = buildApp(deps);
+    const post = (url: string, fields: Record<string, string>) =>
+      app.request(url, { method: 'POST', body: new URLSearchParams(fields), headers: { origin: LOCAL } });
+    return { deps, app, post };
+  }
+
+  it('shows the link on the page instead of emailing it, and the link signs in', async () => {
+    await addUser('anita@merodream.com');
+    const t = localApp(true);
+    expect(await (await t.app.request(`${LOCAL}/sign-in`)).text()).toContain('no email is sent');
+
+    const res = await t.post(`${LOCAL}/sign-in`, { email: 'anita@merodream.com' });
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(t.deps.sent).toHaveLength(0);
+    const token = linkToken({ text: html });
+    expect(token).toHaveLength(43);
+
+    const verify = await t.post(`${LOCAL}/sign-in/verify`, { token });
+    expect(verify.status).toBe(303);
+    expect(verify.headers.get('set-cookie')).toMatch(/^feather_session=[A-Za-z0-9_-]{43};/);
+  });
+
+  it('says so when the address has no active account, and gives no link', async () => {
+    await addUser('gone@merodream.com', { active: false });
+    const t = localApp(true);
+    for (const email of ['gone@merodream.com', 'nobody@merodream.com']) {
+      const html = await (await t.post(`${LOCAL}/sign-in`, { email })).text();
+      expect(html).toContain('pnpm user:add');
+      expect(linkToken({ text: html })).toBe('');
+    }
+  });
+
+  it('emails as usual when the request does not come to a local address', async () => {
+    await addUser('anita@merodream.com');
+    const t = localApp(true);
+    const html = await (await t.post(`https://crm.merodream.com/sign-in`, { email: 'anita@merodream.com' })).text();
+    expect(html).toContain('Check your email');
+    expect(linkToken({ text: html })).toBe('');
+    expect(t.deps.sent).toHaveLength(1);
+  });
+
+  it('emails as usual when it is off', async () => {
+    await addUser('anita@merodream.com');
+    const t = localApp(false);
+    const html = await (await t.post(`${LOCAL}/sign-in`, { email: 'anita@merodream.com' })).text();
+    expect(html).toContain('Check your email');
+    expect(html).not.toContain('no email is sent');
+    expect(linkToken({ text: html })).toBe('');
+    expect(t.deps.sent).toHaveLength(1);
   });
 });

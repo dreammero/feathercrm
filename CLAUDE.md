@@ -32,7 +32,7 @@ Every document is a **PROFORMA INVOICE** and carries the proforma note. The word
 ## Commands
 
 - `pnpm check`: typecheck + lint + tests (run before every commit).
-- `pnpm dev`: local dev. Add yourself with `pnpm user:add you@example.com --admin --local`, then sign in at `/sign-in`; with `ENVIRONMENT=development` and no `BREVO_API_KEY`, the link is printed in the terminal.
+- `pnpm dev`: local dev. Add yourself with `pnpm user:add you@example.com --admin --local`, then sign in at `/sign-in`: with `ENVIRONMENT=development` and a `localhost` `APP_URL` (as in `.dev.vars.example`), the link is shown on the page and no email is sent. Never set `ENVIRONMENT` in `wrangler.jsonc`.
 - `pnpm user:add <email> [--admin] (--local | --remote)`: add or reactivate a user (the first admin).
 - Tests run inside workerd via `@cloudflare/vitest-plugin` (the renamed `vitest-pool-workers`); migrations from `drizzle/` are applied in `test/setup.ts`.
 - After changing `wrangler.jsonc` bindings or vars, run `pnpm cf-typegen` and commit `worker-configuration.d.ts`.

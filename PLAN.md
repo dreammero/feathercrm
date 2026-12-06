@@ -384,7 +384,8 @@ All routes except `/sign-in*` and `/sign-out` require a session; without one, pa
   - The session cookie `feather_session` is another 256-bit secret (hash stored), `HttpOnly; Secure; SameSite=Lax; Path=/`, 30 days. Sign-out deletes the session; the daily job deletes expired sessions and day-old links.
   - Passwords are avoided on purpose: a proper password hash does not fit the 10 ms CPU limit of Workers Free, while SHA-256 of a random secret costs microseconds.
   - Roles: `admin` manages users, `member` uses everything else. At least one active admin always remains (guarded in the `UPDATE`). Deactivating a user deletes their sessions.
-  - The first admin: `pnpm user:add <email> --admin --remote` (or `--local`). Local dev without `BREVO_API_KEY` prints the email, link included, in the `pnpm dev` terminal.
+  - The first admin: `pnpm user:add <email> --admin --remote` (or `--local`).
+  - Local development shows the link on the page instead of emailing it, only when all three hold: `ENVIRONMENT` is exactly `development` (set in `.dev.vars` only, never in `wrangler.jsonc`), `APP_URL` is `localhost`, `127.0.0.1` or `[::1]`, and the request itself came to such a host. The link is the normal single-use, 15-minute link for an active user.
 - **CSRF:** Origin (or `Sec-Fetch-Site: same-origin`) must match `APP_URL` on all non-GET requests, sign-in included. The session cookie is SameSite=Lax.
 - **Output escaping:** Hono JSX escapes everything; `raw()` is banned by an ESLint rule.
 - **Headers:** CSP `default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
